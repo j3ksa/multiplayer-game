@@ -20,16 +20,17 @@ description: "Use when: you need the planned implementation phases, high-level d
 
 ## Phase 2 (In Progress)
 
-- [ ] Networked player prefab and spawning logic (Capsule / tower-top character).
-- [ ] Tower-top FPS player movement and look synchronization.
+- [x] Networked player prefab and spawning logic (Capsule / tower-top character).
+- [x] Tower-top FPS player movement and look synchronization (limited rooftop walk + mouse look).
 - [x] Server list (browsing available active games in real time).
 - [x] Pre-match lobby ready-state UI and host match start trigger.
-- [ ] Scene transitions between lobby and gameplay.
+- [x] In-scene match start (lobby hides, no gameplay scene reload in MVP).
+- [ ] Dedicated lobby → gameplay scene split (optional follow-up).
 
 ## Phase 3
 
-- [ ] Implement enemy wave spawning (host-authoritative).
-- [ ] Implement projectile shooting and hit validation on host.
+- [x] Implement enemy wave spawning (host-authoritative).
+- [x] Implement hitscan shooting and hit validation on host.
 - [ ] Implement tower placement validation.
 - [ ] Synchronize health, score, and round state.
 

@@ -358,6 +358,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 8229199693509216823, guid: 4496b8f5a95d662428f248f5a1ee3942, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -714,6 +718,8 @@ GameObject:
   - component: {fileID: 470831898}
   - component: {fileID: 470831897}
   - component: {fileID: 470831896}
+  - component: {fileID: 470831900}
+  - component: {fileID: 470831901}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -846,6 +852,130 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &470831900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 470831895}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8de088695f517f4c8348ca60c0ca345, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Networking.NetworkBootstrap
+  defaultAddress: 127.0.0.1
+  defaultPort: 7777
+  maxPlayers: 4
+  defaultPlayerName: Player
+--- !u!114 &470831901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 470831895}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90110, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.GameplayRuntimeBootstrap
+  enemyPrefab: {fileID: 1000010001000100010006, guid: 8bb9cd82e5f3041a0c6d7e8f9a0b1c2d, type: 3}
+--- !u!1 &881234567000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 881234567000000002}
+  - component: {fileID: 881234567000000003}
+  - component: {fileID: 881234567000000004}
+  - component: {fileID: 881234567000000005}
+  - component: {fileID: 881234567000000006}
+  - component: {fileID: 881234567000000007}
+  m_Layer: 0
+  m_Name: GameplaySystems
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &881234567000000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 881234567000000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &881234567000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 881234567000000001}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 4123456789
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+--- !u!114 &881234567000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 881234567000000001}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: a0d69da434bbedd4aa679dc47b975ff4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Networking.SessionManager
+  gameplaySceneName: SampleScene
+  loadSceneOnMatchStart: 0
+--- !u!114 &881234567000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 881234567000000001}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90106, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.GameplayMatchController
+  waveSpawner: {fileID: 881234567000000006}
+  disableOnMatchStart: []
+--- !u!114 &881234567000000006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 881234567000000001}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90107, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.WaveSpawner
+  enemyPrefab: {fileID: 1000010001000100010006, guid: 8bb9cd82e5f3041a0c6d7e8f9a0b1c2d, type: 3}
+  waves:
+  - enemyCount: 3
+    spawnInterval: 1.5
+  - enemyCount: 5
+    spawnInterval: 1.2
+  - enemyCount: 8
+    spawnInterval: 1
+  delayBetweenWaves: 5
+--- !u!114 &881234567000000007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 881234567000000001}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90114, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.UI.GameplayHUD
 --- !u!1 &598209363
 GameObject:
   m_ObjectHideFlags: 0
@@ -2067,6 +2197,7 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 470831899}
+  - {fileID: 881234567000000002}
   - {fileID: 2068514525}
   - {fileID: 202993859}
   - {fileID: 717243198}

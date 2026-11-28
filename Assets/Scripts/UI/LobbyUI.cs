@@ -50,6 +50,8 @@ namespace MultiplayerGame.UI
         [SerializeField] private int windowWidth = 460;
         [SerializeField] private int windowHeight = 440;
 
+        private bool forceHideLobby;
+
         public string ActiveJoinCode { get; set; } = "";
         public string ConnectionModeInfo { get; set; } = "Online";
 
@@ -99,7 +101,8 @@ namespace MultiplayerGame.UI
 
         private void Update()
         {
-            bool isOnlineInLobby = NetworkManager.Singleton != null
+            bool isOnlineInLobby = !forceHideLobby
+                && NetworkManager.Singleton != null
                 && (NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer)
                 && (SessionManager.Instance == null || !SessionManager.Instance.IsMatchStarted);
 
@@ -279,7 +282,7 @@ namespace MultiplayerGame.UI
                 return;
             }
 
-            if (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted)
+            if (forceHideLobby || (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted))
             {
                 return;
             }
@@ -440,8 +443,18 @@ namespace MultiplayerGame.UI
 
         #endregion
 
+        public void ForceHideLobby()
+        {
+            forceHideLobby = true;
+            if (lobbyCanvasPanel != null)
+            {
+                lobbyCanvasPanel.SetActive(false);
+            }
+        }
+
         public void LeaveLobby()
         {
+            forceHideLobby = false;
             statusMessage = "";
             ActiveJoinCode = "";
 

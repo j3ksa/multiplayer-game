@@ -89,6 +89,7 @@ namespace MultiplayerGame.UI
         private string statusMessage = "";
         private bool isConnecting = false;
         private string activeJoinCode = "";
+        private bool forceHideMenu;
 
         private LobbyUI lobbyUI;
         private readonly List<GameObject> spawnedServerEntries = new List<GameObject>();
@@ -143,9 +144,20 @@ namespace MultiplayerGame.UI
             RemoveCustomUIBindings();
         }
 
+        public void SetMenuVisible(bool visible)
+        {
+            forceHideMenu = !visible;
+            if (!visible && menuCanvasPanel != null)
+            {
+                menuCanvasPanel.SetActive(false);
+            }
+        }
+
         private void Update()
         {
-            bool isOffline = NetworkManager.Singleton == null || (!NetworkManager.Singleton.IsClient && !NetworkManager.Singleton.IsServer);
+            bool matchActive = SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted;
+            bool isOffline = !forceHideMenu && !matchActive
+                && (NetworkManager.Singleton == null || (!NetworkManager.Singleton.IsClient && !NetworkManager.Singleton.IsServer));
 
             if (menuCanvasPanel != null)
             {
@@ -333,6 +345,11 @@ namespace MultiplayerGame.UI
         private void OnGUI()
         {
             if (menuCanvasPanel != null || !useFallbackOnGUI)
+            {
+                return;
+            }
+
+            if (forceHideMenu || (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted))
             {
                 return;
             }
