@@ -37,6 +37,10 @@ namespace MultiplayerGame.Networking
         public event Action OnPlayersChanged;
         public event Action<bool> OnAllPlayersReadyStatusChanged;
         public event Action OnMatchStarted;
+        public event Action OnGameplayBegan;
+
+        [Header("Match Start")]
+        [SerializeField] private bool loadSceneOnMatchStart;
 
         private void Awake()
         {
@@ -265,7 +269,27 @@ namespace MultiplayerGame.Networking
                 LANDiscoveryManager.Instance.StopBroadcasting();
             }
 
-            Debug.Log($"[SessionManager] Starting match. Loading scene: {gameplaySceneName}");
+            BeginGameplayClientRpc();
+        }
+
+        [ClientRpc]
+        private void BeginGameplayClientRpc()
+        {
+            IsMatchStarted = true;
+            Debug.Log("[SessionManager] Gameplay began (in-scene).");
+            OnGameplayBegan?.Invoke();
+
+            if (!IsServer)
+            {
+                return;
+            }
+
+            if (!loadSceneOnMatchStart)
+            {
+                return;
+            }
+
+            Debug.Log($"[SessionManager] Loading gameplay scene: {gameplaySceneName}");
             if (NetworkManager.Singleton.SceneManager != null)
             {
                 NetworkManager.Singleton.SceneManager.LoadScene(gameplaySceneName, LoadSceneMode.Single);

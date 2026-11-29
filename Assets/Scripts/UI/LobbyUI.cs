@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MultiplayerGame.Gameplay;
 using MultiplayerGame.Networking;
 using TMPro;
 using Unity.Netcode;
@@ -50,6 +51,8 @@ namespace MultiplayerGame.UI
         [SerializeField] private int windowWidth = 460;
         [SerializeField] private int windowHeight = 440;
 
+        private bool forceHideLobby;
+
         public string ActiveJoinCode { get; set; } = "";
         public string ConnectionModeInfo { get; set; } = "Online";
 
@@ -99,7 +102,8 @@ namespace MultiplayerGame.UI
 
         private void Update()
         {
-            bool isOnlineInLobby = NetworkManager.Singleton != null
+            bool isOnlineInLobby = !forceHideLobby
+                && NetworkManager.Singleton != null
                 && (NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer)
                 && (SessionManager.Instance == null || !SessionManager.Instance.IsMatchStarted);
 
@@ -195,7 +199,7 @@ namespace MultiplayerGame.UI
             int playerCount = SessionManager.Instance.Players.Count;
             if (playerCountText != null)
             {
-                playerCountText.text = $"{playerCount} Players";
+                playerCountText.text = $"{playerCount} / {LobbyLimits.MaxPlayers} Players";
             }
 
             // Populate roster entries
@@ -218,7 +222,7 @@ namespace MultiplayerGame.UI
                     var entryUI = entryObj.GetComponent<PlayerEntryUI>();
                     if (entryUI != null)
                     {
-                        entryUI.Setup(p, p.ClientId == localClientId);
+                        entryUI.Setup(p, p.ClientId == localClientId, i);
                     }
                 }
             }
@@ -279,7 +283,7 @@ namespace MultiplayerGame.UI
                 return;
             }
 
-            if (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted)
+            if (forceHideLobby || (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted))
             {
                 return;
             }
@@ -308,12 +312,18 @@ namespace MultiplayerGame.UI
 
             // Header Section
             GUILayout.BeginVertical("box");
-            GUILayout.Label($"Mode: <b>{ConnectionModeInfo}</b> | Players: <b>{SessionManager.Instance.Players.Count}</b>");
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Mode: ");
+            ImGuiUi.LabelBold(ConnectionModeInfo);
+            GUILayout.Label($" | Players: ");
+            ImGuiUi.LabelBold($"{SessionManager.Instance.Players.Count} / {LobbyLimits.MaxPlayers}");
+            GUILayout.EndHorizontal();
 
             if (!string.IsNullOrEmpty(ActiveJoinCode))
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"Relay Code: <color=cyan><b>{ActiveJoinCode}</b></color>");
+                GUILayout.Label("Relay Code: ");
+                ImGuiUi.LabelColored(ActiveJoinCode, new Color(0.3f, 0.9f, 1f));
                 if (GUILayout.Button("Copy Code", GUILayout.Width(90), GUILayout.Height(22)))
                 {
                     OnCopyCodeClicked();
@@ -323,7 +333,7 @@ namespace MultiplayerGame.UI
             GUILayout.EndVertical();
 
             GUILayout.Space(8);
-            GUILayout.Label("<b>Connected Players:</b>");
+            ImGuiUi.LabelBold("Connected Players:");
 
             // Players Roster List
             playerScrollPos = GUILayout.BeginScrollView(playerScrollPos, "box", GUILayout.Height(170));
@@ -339,22 +349,23 @@ namespace MultiplayerGame.UI
 
                 GUILayout.BeginHorizontal("box");
 
-                string roleTag = p.IsHost ? "<color=#FFD700>[HOST]</color>" : "<color=#87CEEB>[PLAYER]</color>";
-                string youTag = isLocal ? " <color=lime>(YOU)</color>" : "";
-                GUILayout.Label($"{roleTag} <b>{p.PlayerName}</b>{youTag}", GUILayout.Width(240));
+                Color teamColor = NetworkPlayerPresentation.GetTeamColor(i);
+                GUILayout.Label($"{(isLocal ? "(YOU) " : string.Empty)}", GUILayout.Width(48));
+                ImGuiUi.LabelColored(p.IsHost ? "[HOST]" : "[PLAYER]", teamColor, GUILayout.Width(64));
+                ImGuiUi.LabelColored(p.PlayerName.ToString(), teamColor, GUILayout.Width(150));
 
                 GUILayout.FlexibleSpace();
 
                 if (p.IsReady)
                 {
                     GUI.color = Color.green;
-                    GUILayout.Label("<b>[ READY ]</b>", GUILayout.Width(90));
+                    ImGuiUi.LabelBold("[ READY ]", GUILayout.Width(90));
                     GUI.color = Color.white;
                 }
                 else
                 {
                     GUI.color = new Color(1f, 0.65f, 0f);
-                    GUILayout.Label("<b>[ NOT READY ]</b>", GUILayout.Width(90));
+                    ImGuiUi.LabelBold("[ NOT READY ]", GUILayout.Width(90));
                     GUI.color = Color.white;
                 }
 
@@ -397,7 +408,7 @@ namespace MultiplayerGame.UI
                 }
                 GUI.backgroundColor = prevBg;
 
-                GUILayout.Label("<color=gray>Waiting for the host to start the game...</color>", GUILayout.Height(20));
+                ImGuiUi.LabelMuted("Waiting for the host to start the game...", GUILayout.Height(20));
             }
             else
             {
@@ -440,8 +451,18 @@ namespace MultiplayerGame.UI
 
         #endregion
 
+        public void ForceHideLobby()
+        {
+            forceHideLobby = true;
+            if (lobbyCanvasPanel != null)
+            {
+                lobbyCanvasPanel.SetActive(false);
+            }
+        }
+
         public void LeaveLobby()
         {
+            forceHideLobby = false;
             statusMessage = "";
             ActiveJoinCode = "";
 

@@ -7,36 +7,46 @@ description: "Use when: you need the high-level game concept, target platform, g
 
 ## Summary
 
-This project is a Unity PC multiplayer tower defense game with FPS elements.
+Unity 6 PC multiplayer tower defense with FPS on the rooftop. **Two players** (blue vs red) host/join, ready in lobby, then defend their castle from tower-top hitscan while **both sides** spawn colored minions that march on the **opponent’s** castle (escalating waves, castle HP).
 
-Core concept:
+## Planned Modes (long-term)
 
-- The player controls a character on top of a tower.
-- The player shoots enemies from an elevated position.
-- The project combines direct player action with defensive or offensive wave management.
+- PvE survival competition
+- PvP attack and defend
+- Co-op defense
 
-## Planned Modes
+**Current MVP** exercises a single-host wave defense loop in `SampleScene` (no mode selector yet).
 
-### PvE Survival Competition
+## Current Repository State (as of lobby → gameplay MVP)
 
-Players survive against enemy waves and compare results such as survival time or score.
+### Implemented
 
-### PvP Attack and Defend
+- Networking: `NetworkBootstrap`, `SessionManager`, `PlayerData`, Relay + Direct IP `ConnectionHUD`
+- Lobby: ready state, host match start
+- In-scene gameplay start (no gameplay scene load by default)
+- Player prefab: tower-top move/look/shoot, URP local camera; spawn on own castle FPS `Tower` roof
+- Dual-lane waves: blue minions from `Castle 1`, red from `Castle 1 (1)`; escalating count + speed
+- Castle HP, IMGUI gameplay HUD (wave, threats, HP bar)
+- Server-authoritative hitscan damage
 
-Players defend their own side while sending units toward the opponent.
+### Not yet implemented
 
-### Co-op Defense
+- End-of-match summary and return to lobby
+- Tower placement / build economy
+- Dedicated gameplay scene or map rotation
+- Score/resource UI polish
+- DOTS/ECS gameplay (uses **MonoBehaviour + NGO** today)
 
-Players work together against shared enemy pressure.
+## Key paths
 
-## Current Repository State
-
-- Unity project scaffold exists.
-- `Assets/Scenes/SampleScene.unity` is currently available.
-- The repository is still early-stage and does not yet represent the final gameplay structure.
+- Scene: `Assets/Scenes/SampleScene.unity`
+- Gameplay: `Assets/Scripts/Gameplay/`
+- Networking: `Assets/Scripts/Networking/`
+- UI: `Assets/Scripts/UI/`
+- Docs: `README.md`, `AGENTS.md`, `.agents/skills/`, `.agents/postmortems/`
 
 ## Constraints
 
-- Target platform: PC.
-- Primary language: C#.
-- Multiplayer is a core project requirement, not an optional extension.
+- Target platform: PC
+- Primary language: C#
+- Unity `6000.4.2f1`, NGO host-client authority

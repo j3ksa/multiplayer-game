@@ -1,3 +1,4 @@
+using MultiplayerGame.Gameplay;
 using MultiplayerGame.Networking;
 using TMPro;
 using UnityEngine;
@@ -26,17 +27,20 @@ namespace MultiplayerGame.UI
         /// <summary>
         /// Populates this UI element with player information.
         /// </summary>
-        public void Setup(PlayerData player, bool isLocalPlayer)
+        public void Setup(PlayerData player, bool isLocalPlayer, int rosterIndex = 0)
         {
+            Color teamColor = NetworkPlayerPresentation.GetTeamColor(rosterIndex);
+
             if (playerNameText != null)
             {
                 playerNameText.text = player.PlayerName.ToString();
+                playerNameText.color = teamColor;
             }
 
             if (roleBadgeText != null)
             {
                 roleBadgeText.text = player.IsHost ? "HOST" : "PLAYER";
-                roleBadgeText.color = player.IsHost ? hostRoleColor : playerRoleColor;
+                roleBadgeText.color = teamColor;
             }
 
             if (readyBadgeText != null)

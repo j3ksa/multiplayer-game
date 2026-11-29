@@ -7,52 +7,46 @@ description: "Use when: you need the required player flow for host, join, lobby 
 
 ## Connection Methods
 
-The project supports two connection pathways:
+1. **Unity Relay (WAN)** — host generates join code; clients join by code; `UnityTransport` relay data set by `ConnectionHUD` (not full `NetworkBootstrap.StartHost`, which would overwrite relay).
+2. **Direct IP (LAN/VPN)** — port `7777` default.
 
-1. **Unity Relay (WAN / Different Wi-Fi)**:
-   - Host clicks **Host New Match** -> Generates 6-character Join Code (e.g. `ABC123`).
-   - Host shares the Join Code with players.
-   - Clients enter the Join Code and click **Join Match with Code**.
-   - Connects through Unity Relay servers without router port forwarding.
-2. **Direct IP (LAN / VPN / Port Forwarding)**:
-   - Host starts direct session on port `7777`.
-   - Clients connect by IP address (e.g. `127.0.0.1`, LAN `192.168.x.x`, or Tailscale VPN IP).
+**Before any start:** `NetworkBootstrap.PrepareSessionConnection(displayName)` so approval runs and auto player spawn is off until match start.
 
-## Required Flow
+## Implemented Flow (MVP)
 
-The project supports this end-to-end multiplayer loop:
+1. Connection HUD (host or join).
+2. Session connected → `LobbyUI` + `SessionManager` player list.
+3. Each client toggles ready.
+4. Host starts match → `SessionManager.StartMatch()`.
+5. **All clients:** `BeginGameplayClientRpc` hides menu/lobby.
+6. **Host only:** `GameplayMatchController` resets `CastleHealthManager`, spawns players on **per-team tower roofs**, starts `WaveSpawner` (dual lanes, escalating count/speed).
+7. **All clients:** disable scene `MainCamera`; team tint on castles; `GameplayHUD` (wave, local castle HP, threat count).
+8. Gameplay in **same scene** (`loadSceneOnMatchStart` false on `SessionManager`).
 
-1. Main menu / Connection HUD.
-2. Host session (Relay Join Code or Direct IP) or join existing session.
-3. Pre-match lobby & player synchronization.
-4. Ready system for all players.
-5. Host-controlled match start.
-6. Gameplay scene load via `NetworkSceneManager`.
-7. Automatic round end when the objective is resolved.
+**Lobby size:** 2 players max (`LobbyLimits`).
+
+## Planned (not fully implemented)
+
+6. Optional `NetworkSceneManager` load to dedicated gameplay scene.
+7. Objective defeat / survival end condition.
 8. Result summary.
-9. Restart, next level, or return to lobby.
+9. Restart or return to lobby.
 
-## Main Menu Expectations
+## Lobby Expectations (current)
 
-The main menu should expose:
+- Synchronized player list via `SessionManager` + `PlayerData`
+- Host-controlled start when all ready (existing lobby logic)
+- No separate map select in MVP
 
-- Host game (Relay or Direct IP).
-- Join game (Join Code input or IP/port input).
-- Exit game.
+## Castle HP (MVP)
 
-## Lobby Expectations
+- `CastleHealthManager` on `GameplaySystems`; minion reach at opponent gate reduces that castle’s HP (server).
+- End-of-match on zero HP **not yet implemented** (no summary UI).
 
-The lobby should support:
+## End-of-Match (target)
 
-- Synchronized player list (`SessionManager` + `PlayerData`).
-- Selected mode.
-- Selected map or level.
-- Ready state per client.
-- Host-controlled start.
+When castle/tower objective or wave failure resolves:
 
-The gameplay scene should load only when every participant is ready and the host confirms start.
-
-## End-of-Match Expectations
-
-When the objective is resolved, the round should stop for all players and show a shared summary
-state before any restart or return action.
+- Host locks wave spawner and replication
+- Shared summary UI
+- Host or unanimous restart → reset spawn registry, clear enemies, return connection HUD or reload lobby state

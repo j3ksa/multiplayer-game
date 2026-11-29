@@ -19,7 +19,7 @@ namespace MultiplayerGame.Networking
         [Header("Default Network Settings")]
         [SerializeField] private string defaultAddress = "127.0.0.1";
         [SerializeField] private ushort defaultPort = 7777;
-        [SerializeField] private int maxPlayers = 4;
+        [SerializeField] private int maxPlayers = LobbyLimits.MaxPlayers;
 
         [Header("Local Player")]
         [SerializeField] private string defaultPlayerName = "Player";
@@ -86,14 +86,36 @@ namespace MultiplayerGame.Networking
         }
 
         /// <summary>
+        /// Enables connection approval and payload without changing transport.
+        /// Call this before StartHost/StartClient when Relay or Direct IP is already configured.
+        /// </summary>
+        public void PrepareSessionConnection(string playerName = null)
+        {
+            if (networkManager == null)
+            {
+                networkManager = GetComponent<NetworkManager>() ?? NetworkManager.Singleton;
+            }
+
+            if (networkManager == null)
+            {
+                Debug.LogError("[NetworkBootstrap] NetworkManager is missing.");
+                return;
+            }
+
+            SetConnectionPayload(playerName ?? LocalPlayerName);
+            networkManager.NetworkConfig.ConnectionApproval = true;
+            networkManager.NetworkConfig.AutoSpawnPlayerPrefabClientSide = false;
+            networkManager.ConnectionApprovalCallback = HandleConnectionApproval;
+        }
+
+        /// <summary>
         /// Starts hosting a game session (acts as both server and local client).
         /// </summary>
         public bool StartHost(string address = null, ushort? port = null, string playerName = null)
         {
             ConfigureTransport(address ?? defaultAddress, port ?? defaultPort);
-            SetConnectionPayload(playerName ?? LocalPlayerName);
+            PrepareSessionConnection(playerName);
 
-            networkManager.ConnectionApprovalCallback = HandleConnectionApproval;
             bool success = networkManager.StartHost();
             if (!success)
             {
@@ -108,7 +130,7 @@ namespace MultiplayerGame.Networking
         public bool StartClient(string address = null, ushort? port = null, string playerName = null)
         {
             ConfigureTransport(address ?? defaultAddress, port ?? defaultPort);
-            SetConnectionPayload(playerName ?? LocalPlayerName);
+            PrepareSessionConnection(playerName);
 
             bool success = networkManager.StartClient();
             if (!success)
@@ -124,7 +146,7 @@ namespace MultiplayerGame.Networking
         public bool StartServer(string address = null, ushort? port = null)
         {
             ConfigureTransport(address ?? defaultAddress, port ?? defaultPort);
-            networkManager.ConnectionApprovalCallback = HandleConnectionApproval;
+            PrepareSessionConnection();
 
             bool success = networkManager.StartServer();
             if (!success)

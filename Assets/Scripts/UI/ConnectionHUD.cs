@@ -68,7 +68,7 @@ namespace MultiplayerGame.UI
         [SerializeField] private bool useFallbackOnGUI = true;
 
         [Header("Relay Settings")]
-        [SerializeField] private int defaultMaxConnections = 4;
+        [SerializeField] private int defaultMaxConnections = LobbyLimits.MaxPlayers;
 
         [Header("Direct IP Settings")]
         [SerializeField] private string targetIp = "127.0.0.1";
@@ -79,7 +79,6 @@ namespace MultiplayerGame.UI
 
         private string playerNameInput = "Player";
         private string hostLobbyName = "Tower Defense Game";
-        private int maxPlayersInput = 4;
 
         private string joinCodeInput = "";
         private string directIpInput = "127.0.0.1";
@@ -89,6 +88,7 @@ namespace MultiplayerGame.UI
         private string statusMessage = "";
         private bool isConnecting = false;
         private string activeJoinCode = "";
+        private bool forceHideMenu;
 
         private LobbyUI lobbyUI;
         private readonly List<GameObject> spawnedServerEntries = new List<GameObject>();
@@ -105,6 +105,7 @@ namespace MultiplayerGame.UI
 
             playerNameInput = PlayerPrefs.GetString("Multiplayer_PlayerName", $"Player_{UnityEngine.Random.Range(100, 999)}");
             hostLobbyName = $"{playerNameInput}'s Match";
+            defaultMaxConnections = LobbyLimits.MaxPlayers;
             directIpInput = targetIp;
             directPortInput = targetPort.ToString();
         }
@@ -143,9 +144,20 @@ namespace MultiplayerGame.UI
             RemoveCustomUIBindings();
         }
 
+        public void SetMenuVisible(bool visible)
+        {
+            forceHideMenu = !visible;
+            if (!visible && menuCanvasPanel != null)
+            {
+                menuCanvasPanel.SetActive(false);
+            }
+        }
+
         private void Update()
         {
-            bool isOffline = NetworkManager.Singleton == null || (!NetworkManager.Singleton.IsClient && !NetworkManager.Singleton.IsServer);
+            bool matchActive = SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted;
+            bool isOffline = !forceHideMenu && !matchActive
+                && (NetworkManager.Singleton == null || (!NetworkManager.Singleton.IsClient && !NetworkManager.Singleton.IsServer));
 
             if (menuCanvasPanel != null)
             {
@@ -337,6 +349,11 @@ namespace MultiplayerGame.UI
                 return;
             }
 
+            if (forceHideMenu || (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted))
+            {
+                return;
+            }
+
             if (NetworkManager.Singleton == null)
             {
                 GUILayout.BeginArea(new Rect(20, 20, 320, 80), "Error", GUI.skin.window);
@@ -416,7 +433,7 @@ namespace MultiplayerGame.UI
         private void DrawFallbackServerListTab()
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>Available Games on Local Network / VPN:</b>");
+            ImGuiUi.LabelBold("Available Games on Local Network / VPN:");
             GUILayout.FlexibleSpace();
 
             if (GUILayout.Button("Refresh / Scan", GUILayout.Width(110), GUILayout.Height(24)))
@@ -438,7 +455,7 @@ namespace MultiplayerGame.UI
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
-                GUILayout.Label("<color=gray>No active games discovered yet.\nHost a game on another instance, or click Refresh.</color>");
+                ImGuiUi.LabelMuted("No active games discovered yet.\nHost a game on another instance, or click Refresh.");
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 GUILayout.FlexibleSpace();
@@ -451,9 +468,15 @@ namespace MultiplayerGame.UI
                     GUILayout.BeginHorizontal("box");
 
                     GUILayout.BeginVertical();
-                    GUILayout.Label($"<b>{s.ServerName}</b>");
-                    string typeColor = s.ConnectionType == "Relay" ? "cyan" : "lime";
-                    GUILayout.Label($"Host: {s.HostPlayerName} | <color={typeColor}>[{s.ConnectionType}]</color> | Players: {s.CurrentPlayers}/{s.MaxPlayers}", GUILayout.Height(18));
+                    ImGuiUi.LabelBold(s.ServerName);
+                    Color connectionColor = s.ConnectionType == "Relay"
+                        ? new Color(0.3f, 0.9f, 1f)
+                        : new Color(0.4f, 1f, 0.4f);
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label($"Host: {s.HostPlayerName} | ", GUILayout.Height(18));
+                    ImGuiUi.LabelColored($"[{s.ConnectionType}]", connectionColor, GUILayout.Height(18));
+                    GUILayout.Label($" | Players: {s.CurrentPlayers}/{s.MaxPlayers}", GUILayout.Height(18));
+                    GUILayout.EndHorizontal();
                     GUILayout.EndVertical();
 
                     GUILayout.FlexibleSpace();
@@ -476,7 +499,7 @@ namespace MultiplayerGame.UI
 
         private void DrawFallbackHostGameTab()
         {
-            GUILayout.Label("<b>Create and Host a Game Session:</b>");
+            ImGuiUi.LabelBold("Create and Host a Game Session:");
             GUILayout.Space(4);
 
             GUILayout.BeginVertical("box");
@@ -498,13 +521,7 @@ namespace MultiplayerGame.UI
             GUILayout.EndHorizontal();
 
             GUILayout.Space(4);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Max Players:", GUILayout.Width(90));
-            if (GUILayout.Button("2", maxPlayersInput == 2 ? "Button" : "Toggle")) maxPlayersInput = 2;
-            if (GUILayout.Button("3", maxPlayersInput == 3 ? "Button" : "Toggle")) maxPlayersInput = 3;
-            if (GUILayout.Button("4", maxPlayersInput == 4 ? "Button" : "Toggle")) maxPlayersInput = 4;
-            if (GUILayout.Button("6", maxPlayersInput == 6 ? "Button" : "Toggle")) maxPlayersInput = 6;
-            GUILayout.EndHorizontal();
+            GUILayout.Label($"Players per lobby: {LobbyLimits.MaxPlayers} (fixed)");
 
             if (hostMode == HostMode.DirectIP)
             {
@@ -541,11 +558,11 @@ namespace MultiplayerGame.UI
 
         private void DrawFallbackDirectConnectTab()
         {
-            GUILayout.Label("<b>Direct Connection:</b>");
+            ImGuiUi.LabelBold("Direct Connection:");
             GUILayout.Space(4);
 
             GUILayout.BeginVertical("box");
-            GUILayout.Label("<b>Option 1: Join with Relay Code:</b>");
+            ImGuiUi.LabelBold("Option 1: Join with Relay Code:");
             joinCodeInput = GUILayout.TextField(joinCodeInput.ToUpper().Trim(), 12);
 
             GUI.enabled = !isConnecting && !string.IsNullOrEmpty(joinCodeInput);
@@ -559,7 +576,7 @@ namespace MultiplayerGame.UI
             GUILayout.Space(8);
 
             GUILayout.BeginVertical("box");
-            GUILayout.Label("<b>Option 2: Direct IP / LAN / VPN:</b>");
+            ImGuiUi.LabelBold("Option 2: Direct IP / LAN / VPN:");
             GUILayout.BeginHorizontal();
             GUILayout.Label("IP:", GUILayout.Width(30));
             directIpInput = GUILayout.TextField(directIpInput);
@@ -580,6 +597,27 @@ namespace MultiplayerGame.UI
         #endregion
 
         #region Networking Operations
+
+        private void PrepareSessionConnection()
+        {
+            NetworkBootstrap bootstrap = NetworkBootstrap.Instance;
+            if (bootstrap == null && NetworkManager.Singleton != null)
+            {
+                bootstrap = NetworkManager.Singleton.GetComponent<NetworkBootstrap>();
+                if (bootstrap == null)
+                {
+                    bootstrap = NetworkManager.Singleton.gameObject.AddComponent<NetworkBootstrap>();
+                }
+            }
+
+            if (bootstrap == null)
+            {
+                Debug.LogError("[ConnectionHUD] NetworkBootstrap is missing; cannot prepare connection approval.");
+                return;
+            }
+
+            bootstrap.PrepareSessionConnection(playerNameInput);
+        }
 
         private void JoinDiscoveredServer(DiscoveredServer server)
         {
@@ -618,7 +656,7 @@ namespace MultiplayerGame.UI
                 await EnsureServicesInitializedAsync();
 
                 SetStatus("Allocating Relay server...");
-                Allocation allocation = await RelayService.Instance.CreateAllocationAsync(maxPlayersInput);
+                Allocation allocation = await RelayService.Instance.CreateAllocationAsync(LobbyLimits.MaxPlayers);
                 activeJoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
 
                 var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
@@ -630,6 +668,7 @@ namespace MultiplayerGame.UI
                     allocation.ConnectionData
                 );
 
+                PrepareSessionConnection();
                 bool started = NetworkManager.Singleton.StartHost();
                 if (started)
                 {
@@ -653,7 +692,7 @@ namespace MultiplayerGame.UI
                         activeJoinCode,
                         0,
                         1,
-                        maxPlayersInput
+                        LobbyLimits.MaxPlayers
                     );
                 }
                 else
@@ -692,6 +731,7 @@ namespace MultiplayerGame.UI
                     joinAllocation.HostConnectionData
                 );
 
+                PrepareSessionConnection();
                 bool started = NetworkManager.Singleton.StartClient();
                 if (started)
                 {
@@ -732,6 +772,7 @@ namespace MultiplayerGame.UI
                 transport.SetConnectionData("0.0.0.0", port);
             }
 
+            PrepareSessionConnection();
             bool started = NetworkManager.Singleton.StartHost();
             if (started)
             {
@@ -755,7 +796,7 @@ namespace MultiplayerGame.UI
                     "127.0.0.1",
                     port,
                     1,
-                    maxPlayersInput
+                    LobbyLimits.MaxPlayers
                 );
             }
             else
@@ -772,6 +813,7 @@ namespace MultiplayerGame.UI
                 transport.SetConnectionData(ip, port);
             }
 
+            PrepareSessionConnection();
             bool started = NetworkManager.Singleton.StartClient();
             if (started)
             {

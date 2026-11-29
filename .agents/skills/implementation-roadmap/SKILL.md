@@ -18,27 +18,39 @@ description: "Use when: you need the planned implementation phases, high-level d
 - [x] Build multi-device connection HUD supporting both **Unity Relay (Join Codes)** and **Direct IP (LAN/VPN)**.
 - [x] Implement 1-click Windows standalone build tool (`BuildHelper.cs`).
 
-## Phase 2 (In Progress)
+## Phase 2 (Mostly complete — MVP in SampleScene)
 
-- [ ] Networked player prefab and spawning logic (Capsule / tower-top character).
-- [ ] Tower-top FPS player movement and look synchronization.
-- [x] Server list (browsing available active games in real time).
-- [x] Pre-match lobby ready-state UI and host match start trigger.
-- [ ] Scene transitions between lobby and gameplay.
+- [x] Networked player prefab and deferred spawn until match start (`PrepareSessionConnection` + `PlayerSpawnService`).
+- [x] Tower-top FPS movement, look, local URP camera (`Player.prefab`).
+- [x] LAN discovery + server list UX (`LANDiscoveryManager` / Connection HUD).
+- [x] Lobby ready-state and host match start (`SessionManager`, `LobbyUI`).
+- [x] In-scene match start via `GameplayMatchController` (lobby hides; no scene reload).
+- [ ] Remote player representation (motor not fully networked).
+- [ ] Dedicated lobby → gameplay scene split (`SessionManager.loadSceneOnMatchStart`).
 
-## Phase 3
+## Phase 3 (In progress)
 
-- [ ] Implement enemy wave spawning (host-authoritative).
-- [ ] Implement projectile shooting and hit validation on host.
-- [ ] Implement tower placement validation.
-- [ ] Synchronize health, score, and round state.
+- [x] Dual-lane waves — per-team spawns at own castle, march to opponent gate (`TowerSpawnRegistry`, `WaveSpawner`).
+- [x] Escalating wave size and minion speed per wave index.
+- [x] Hitscan shooting and host damage (`PlayerWeapon`, `EnemyHealth`).
+- [x] Enemy health replication (`NetworkVariable`).
+- [x] Castle HP when minions reach gate (`CastleHealthManager`); IMGUI wave/HP HUD (`GameplayHUD`).
+- [x] 2-player lobby cap and team color coding (players, castles, minions).
+- [ ] End match when castle HP = 0 (win/loss flow).
+- [ ] Tower placement validation.
+- [ ] Canvas/TMP gameplay HUD (replace or augment IMGUI).
 
-## Phase 4
+## Phase 4 (Not started)
 
-- [ ] Implement end-of-match result summary.
-- [ ] Implement restart, next level, and return-to-lobby flow.
+- [ ] End-of-match result summary.
+- [ ] Restart, next level, and return-to-lobby flow.
 - [ ] Network stress testing: latency simulation, disconnect handling, and state recovery.
+
+## Supporting work completed
+
+- [x] URP + Input System packages and pink-material / missing-script mitigation (`EnvironmentRuntimeSetup`, `unity-project-setup` skill).
+- [x] Postmortems: `lobby-to-gameplay-mvp.md`, `two-player-teams-castle-waves.md`.
 
 ## Notes
 
-This roadmap is directional and should be updated as gameplay systems and networking features are implemented.
+Gameplay MVP is **MonoBehaviour + NGO**, not DOTS. See `gameplay-mvp-runtime` and `unity-ecs-patterns` (future performance path).
