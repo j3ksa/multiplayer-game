@@ -7,7 +7,7 @@ description: "Use when: you need the high-level game concept, target platform, g
 
 ## Summary
 
-Unity 6 PC multiplayer tower defense with FPS on the rooftop. Players host/join, ready in lobby, then defend from tower-top hitscan while host-spawned enemies march from the enemy castle toward the player castle.
+Unity 6 PC multiplayer tower defense with FPS on the rooftop. **Two players** (blue vs red) host/join, ready in lobby, then defend their castle from tower-top hitscan while **both sides** spawn colored minions that march on the **opponent’s** castle (escalating waves, castle HP).
 
 ## Planned Modes (long-term)
 
@@ -24,8 +24,9 @@ Unity 6 PC multiplayer tower defense with FPS on the rooftop. Players host/join,
 - Networking: `NetworkBootstrap`, `SessionManager`, `PlayerData`, Relay + Direct IP `ConnectionHUD`
 - Lobby: ready state, host match start
 - In-scene gameplay start (no gameplay scene load by default)
-- Player prefab: tower-top move/look/shoot, URP local camera
-- Host waves + enemies from enemy `Castle 1 (1)` → player `Castle 1`
+- Player prefab: tower-top move/look/shoot, URP local camera; spawn on own castle FPS `Tower` roof
+- Dual-lane waves: blue minions from `Castle 1`, red from `Castle 1 (1)`; escalating count + speed
+- Castle HP, IMGUI gameplay HUD (wave, threats, HP bar)
 - Server-authoritative hitscan damage
 
 ### Not yet implemented

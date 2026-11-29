@@ -119,16 +119,25 @@ namespace MultiplayerGame.Editor
             var renderer = enemy.GetComponent<Renderer>();
             if (renderer != null)
             {
-                renderer.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+                Material enemyMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/EnemyLit.mat");
+                if (enemyMat != null)
                 {
-                    color = new Color(0.85f, 0.2f, 0.2f)
-                };
+                    renderer.sharedMaterial = enemyMat;
+                }
+                else
+                {
+                    renderer.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+                    {
+                        color = Color.white
+                    };
+                }
             }
 
             enemy.AddComponent<NetworkObject>();
             enemy.AddComponent<NetworkTransform>();
             enemy.AddComponent<EnemyHealth>();
             enemy.AddComponent<EnemyMovement>();
+            enemy.AddComponent<EnemyPresentation>();
 
             string dir = System.IO.Path.GetDirectoryName(EnemyPrefabPath);
             if (!AssetDatabase.IsValidFolder(dir))
@@ -156,6 +165,7 @@ namespace MultiplayerGame.Editor
             GetOrAdd<GameplayMatchController>(systems);
             var waveSpawner = GetOrAdd<WaveSpawner>(systems);
             GetOrAdd<GameplayHUD>(systems);
+            GetOrAdd<CastleHealthManager>(systems);
 
             var waveSo = new SerializedObject(waveSpawner);
             waveSo.FindProperty("enemyPrefab").objectReferenceValue = enemyPrefab;
@@ -183,18 +193,41 @@ namespace MultiplayerGame.Editor
                 enemyParent.SetParent(registryRoot.transform);
             }
 
-            Vector3 castleCenter = new Vector3(7.6f, 0f, -176.8f);
-            EnsureSpawnPoints(playerParent, castleCenter + new Vector3(33f, 19.85f, 139f), 4, "PlayerSpawn");
-            EnsureSpawnPoints(enemyParent, castleCenter, 6, "EnemySpawn", y: 0.5f, radius: 35f);
+            Transform blueCastle = GameObject.Find(TeamVisualUtility.BlueTeamCastleName)?.transform;
+            Transform redCastle = GameObject.Find(TeamVisualUtility.RedTeamCastleName)?.transform;
+            Vector3 redCastleCenter = redCastle != null ? redCastle.position : new Vector3(7.6f, 0f, -176.8f);
+            Vector3 blueCastleCenter = blueCastle != null ? blueCastle.position : new Vector3(26.35f, 0f, 60.16f);
+            EnsureCastleRooftopPlayerSpawns(playerParent, blueCastle, redCastle);
+            EnsureTeamEnemyLanes(enemyParent, blueCastleCenter, redCastleCenter);
 
-            var target = registryRoot.transform.Find("EnemyTarget");
-            if (target == null)
+            var blueMarchTarget = registryRoot.transform.Find("BlueMinionMarchTarget");
+            if (blueMarchTarget == null)
             {
-                var targetGo = new GameObject("EnemyTarget");
+                var targetGo = new GameObject("BlueMinionMarchTarget");
                 targetGo.transform.SetParent(registryRoot.transform);
-                targetGo.transform.position = castleCenter;
-                target = targetGo.transform;
+                targetGo.transform.position = redCastleCenter;
+                blueMarchTarget = targetGo.transform;
             }
+            else
+            {
+                blueMarchTarget.position = redCastleCenter;
+            }
+
+            var redMarchTarget = registryRoot.transform.Find("RedMinionMarchTarget");
+            if (redMarchTarget == null)
+            {
+                var targetGo = new GameObject("RedMinionMarchTarget");
+                targetGo.transform.SetParent(registryRoot.transform);
+                targetGo.transform.position = blueCastleCenter;
+                redMarchTarget = targetGo.transform;
+            }
+            else
+            {
+                redMarchTarget.position = blueCastleCenter;
+            }
+
+            Transform blueEnemyParent = enemyParent.Find("BlueTeamSpawns");
+            Transform redEnemyParent = enemyParent.Find("RedTeamSpawns");
 
             var regSo = new SerializedObject(registry);
             regSo.FindProperty("playerSpawnPoints").arraySize = playerParent.childCount;
@@ -204,14 +237,10 @@ namespace MultiplayerGame.Editor
                     playerParent.GetChild(i);
             }
 
-            regSo.FindProperty("enemySpawnPoints").arraySize = enemyParent.childCount;
-            for (int i = 0; i < enemyParent.childCount; i++)
-            {
-                regSo.FindProperty("enemySpawnPoints").GetArrayElementAtIndex(i).objectReferenceValue =
-                    enemyParent.GetChild(i);
-            }
-
-            regSo.FindProperty("enemyMoveTarget").objectReferenceValue = target;
+            WriteSpawnArray(regSo, "blueTeamEnemySpawnPoints", blueEnemyParent);
+            WriteSpawnArray(regSo, "redTeamEnemySpawnPoints", redEnemyParent);
+            regSo.FindProperty("blueMinionMarchTarget").objectReferenceValue = blueMarchTarget;
+            regSo.FindProperty("redMinionMarchTarget").objectReferenceValue = redMarchTarget;
             regSo.ApplyModifiedPropertiesWithoutUndo();
 
             var nm = Object.FindAnyObjectByType<NetworkManager>();
@@ -228,6 +257,57 @@ namespace MultiplayerGame.Editor
 
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
                 UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene());
+        }
+
+        private static void WriteSpawnArray(SerializedObject regSo, string propertyName, Transform parent)
+        {
+            if (parent == null)
+            {
+                regSo.FindProperty(propertyName).arraySize = 0;
+                return;
+            }
+
+            regSo.FindProperty(propertyName).arraySize = parent.childCount;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                regSo.FindProperty(propertyName).GetArrayElementAtIndex(i).objectReferenceValue = parent.GetChild(i);
+            }
+        }
+
+        private static void EnsureTeamEnemyLanes(Transform enemyParent, Vector3 blueCastleCenter, Vector3 redCastleCenter)
+        {
+            Transform blueParent = enemyParent.Find("BlueTeamSpawns");
+            if (blueParent == null)
+            {
+                var go = new GameObject("BlueTeamSpawns");
+                go.transform.SetParent(enemyParent);
+                blueParent = go.transform;
+            }
+
+            Transform redParent = enemyParent.Find("RedTeamSpawns");
+            if (redParent == null)
+            {
+                var go = new GameObject("RedTeamSpawns");
+                go.transform.SetParent(enemyParent);
+                redParent = go.transform;
+            }
+
+            Vector3 blueToRed = redCastleCenter - blueCastleCenter;
+            blueToRed.y = 0f;
+            if (blueToRed.sqrMagnitude < 1f)
+            {
+                blueToRed = Vector3.forward;
+            }
+
+            Vector3 spawnBlue = blueCastleCenter + blueToRed.normalized * 4f;
+            Vector3 spawnRed = redCastleCenter - blueToRed.normalized * 4f;
+            EnsureSpawnPoints(blueParent, spawnBlue, 4, "BlueEnemySpawn", y: 1f, radius: 4f);
+            EnsureSpawnPoints(redParent, spawnRed, 4, "RedEnemySpawn", y: 1f, radius: 4f);
+        }
+
+        private static void EnsureCastleRooftopPlayerSpawns(Transform parent, Transform blueCastle, Transform redCastle)
+        {
+            TeamVisualUtility.PlaceCastleRooftopPlayerSpawns(parent, blueCastle, redCastle);
         }
 
         private static void EnsureSpawnPoints(Transform parent, Vector3 center, int count, string prefix, float y = 0f,

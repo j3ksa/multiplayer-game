@@ -73,6 +73,7 @@ namespace MultiplayerGame.Gameplay
                 }
 
                 ApplySpawnAnchor(playerNetObj, position);
+                RefreshPresentation(playerNetObj);
                 spawnedClientIds.Add(clientId);
                 Debug.Log($"[PlayerSpawnService] Spawned player for client {clientId} at {position}");
             }
@@ -94,6 +95,16 @@ namespace MultiplayerGame.Gameplay
             }
 
             ApplySpawnAnchor(playerObject, position);
+            RefreshPresentation(playerObject);
+        }
+
+        private static void RefreshPresentation(NetworkObject playerNetObj)
+        {
+            var presentation = playerNetObj.GetComponent<NetworkPlayerPresentation>();
+            if (presentation != null)
+            {
+                presentation.RefreshLocalView();
+            }
         }
 
         private static void ApplySpawnAnchor(NetworkObject playerNetObj, Vector3 position)

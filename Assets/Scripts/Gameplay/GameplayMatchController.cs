@@ -71,6 +71,8 @@ namespace MultiplayerGame.Gameplay
             }
 
             gameplayStartedLocally = true;
+            TeamBaseVisuals.ApplyMatchBaseColors();
+            DisableSceneMainCamera();
             HideLobbyAndMenu();
 
             if (disableOnMatchStart != null)
@@ -93,6 +95,12 @@ namespace MultiplayerGame.Gameplay
             }
 
             hostGameplayStarted = true;
+            var castleHealth = GetComponent<CastleHealthManager>();
+            if (castleHealth != null)
+            {
+                castleHealth.ResetForMatch();
+            }
+
             PlayerSpawnService.Reset();
             PlayerSpawnService.SpawnAllConnectedPlayers();
             if (waveSpawner != null)
@@ -102,6 +110,27 @@ namespace MultiplayerGame.Gameplay
             else
             {
                 Debug.LogError("[GameplayMatchController] WaveSpawner is not assigned.");
+            }
+        }
+
+        private static void DisableSceneMainCamera()
+        {
+            Camera main = Camera.main;
+            if (main == null)
+            {
+                return;
+            }
+
+            if (main.GetComponentInParent<NetworkObject>() != null)
+            {
+                return;
+            }
+
+            main.enabled = false;
+            AudioListener listener = main.GetComponent<AudioListener>();
+            if (listener != null)
+            {
+                listener.enabled = false;
             }
         }
 

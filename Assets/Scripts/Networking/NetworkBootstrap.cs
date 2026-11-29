@@ -19,7 +19,7 @@ namespace MultiplayerGame.Networking
         [Header("Default Network Settings")]
         [SerializeField] private string defaultAddress = "127.0.0.1";
         [SerializeField] private ushort defaultPort = 7777;
-        [SerializeField] private int maxPlayers = 4;
+        [SerializeField] private int maxPlayers = LobbyLimits.MaxPlayers;
 
         [Header("Local Player")]
         [SerializeField] private string defaultPlayerName = "Player";

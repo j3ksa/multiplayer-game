@@ -68,6 +68,7 @@ namespace MultiplayerGame.Gameplay
             GetOrAdd<GameplayMatchController>(systems);
             var waveSpawner = GetOrAdd<WaveSpawner>(systems);
             GetOrAdd<GameplayHUD>(systems);
+            GetOrAdd<CastleHealthManager>(systems);
 
             waveSpawner.ConfigureEnemyPrefab(enemyPrefab);
             EnsureSpawnRegistry();
@@ -81,9 +82,8 @@ namespace MultiplayerGame.Gameplay
 
         private static void EnsureSpawnRegistry()
         {
-            Vector3 towerTop = new Vector3(40.847f, 19.848f, -37.447f);
-            Transform playerCastleRoot = FindNamed("Castle 1");
-            Transform enemyCastleRoot = FindNamed("Castle 1 (1)");
+            Transform playerCastleRoot = FindNamed(TeamVisualUtility.BlueTeamCastleName);
+            Transform enemyCastleRoot = FindNamed(TeamVisualUtility.RedTeamCastleName);
             Transform playerGate = FindChildByName(playerCastleRoot, "Tower (1)");
             Transform enemyGate = FindChildByName(enemyCastleRoot, "Tower (1)");
 
@@ -98,21 +98,19 @@ namespace MultiplayerGame.Gameplay
             var registry = registryRoot.GetComponent<TowerSpawnRegistry>()
                            ?? registryRoot.AddComponent<TowerSpawnRegistry>();
 
-            Transform[] playerPoints = registry.PlayerSpawnPoints;
-            if (playerPoints == null || playerPoints.Length == 0)
+            Transform playerParent = registryRoot.transform.Find("PlayerSpawns");
+            if (playerParent == null)
             {
-                var playerParent = new GameObject("PlayerSpawns").transform;
-                playerParent.SetParent(registryRoot.transform);
-                playerPoints = new Transform[4];
-                for (int i = 0; i < 4; i++)
-                {
-                    var sp = new GameObject($"PlayerSpawn_{i + 1}").transform;
-                    sp.SetParent(playerParent);
-                    float angle = (Mathf.PI * 2f * i) / 4f;
-                    sp.position = towerTop + new Vector3(Mathf.Cos(angle) * 2f, 0f, Mathf.Sin(angle) * 2f);
-                    sp.rotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
-                    playerPoints[i] = sp;
-                }
+                var playerParentGo = new GameObject("PlayerSpawns");
+                playerParentGo.transform.SetParent(registryRoot.transform);
+                playerParent = playerParentGo.transform;
+            }
+
+            TeamVisualUtility.PlaceCastleRooftopPlayerSpawns(playerParent, playerCastleRoot, enemyCastleRoot);
+            var playerPoints = new Transform[LobbyLimits.MaxPlayers];
+            for (int i = 0; i < playerPoints.Length; i++)
+            {
+                playerPoints[i] = playerParent.GetChild(i);
             }
 
             var enemyParent = registryRoot.transform.Find("EnemySpawns");
@@ -122,47 +120,69 @@ namespace MultiplayerGame.Gameplay
                 enemyParent.SetParent(registryRoot.transform);
             }
 
-            Vector3 toPlayerCastle = playerCastle - enemyCastle;
-            toPlayerCastle.y = 0f;
-            if (toPlayerCastle.sqrMagnitude < 1f)
+            Transform blueEnemyParent = enemyParent.Find("BlueTeamSpawns");
+            if (blueEnemyParent == null)
             {
-                toPlayerCastle = Vector3.forward;
+                var blueGo = new GameObject("BlueTeamSpawns");
+                blueGo.transform.SetParent(enemyParent);
+                blueEnemyParent = blueGo.transform;
             }
 
-            Vector3 forward = toPlayerCastle.normalized;
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
-            Vector3 spawnCenter = enemyCastle + forward * 4f;
-            spawnCenter.y = 1f;
-
-            Transform[] enemyPoints = new Transform[4];
-            Vector3[] offsets =
+            Transform redEnemyParent = enemyParent.Find("RedTeamSpawns");
+            if (redEnemyParent == null)
             {
-                right * -3f,
-                right * -1f,
-                right * 1f,
-                right * 3f,
-            };
-            for (int i = 0; i < 4; i++)
-            {
-                Transform sp = i < enemyParent.childCount
-                    ? enemyParent.GetChild(i)
-                    : new GameObject($"EnemySpawn_{i + 1}").transform;
-                sp.SetParent(enemyParent);
-                sp.position = spawnCenter + offsets[i];
-                sp.rotation = Quaternion.LookRotation(forward, Vector3.up);
-                enemyPoints[i] = sp;
+                var redGo = new GameObject("RedTeamSpawns");
+                redGo.transform.SetParent(enemyParent);
+                redEnemyParent = redGo.transform;
             }
 
-            Transform target = registryRoot.transform.Find("EnemyTarget");
-            if (target == null)
+            Vector3 blueToRed = enemyCastle - playerCastle;
+            blueToRed.y = 0f;
+            if (blueToRed.sqrMagnitude < 1f)
             {
-                var targetGo = new GameObject("EnemyTarget");
+                blueToRed = Vector3.forward;
+            }
+
+            Vector3 redToBlue = -blueToRed;
+            Transform[] blueEnemyPoints = CreateLaneSpawnPoints(
+                blueEnemyParent,
+                playerCastle + blueToRed.normalized * 4f,
+                blueToRed.normalized,
+                4,
+                "BlueEnemySpawn");
+            Transform[] redEnemyPoints = CreateLaneSpawnPoints(
+                redEnemyParent,
+                enemyCastle + redToBlue.normalized * 4f,
+                redToBlue.normalized,
+                4,
+                "RedEnemySpawn");
+
+            Transform blueMarchTarget = registryRoot.transform.Find("BlueMinionMarchTarget");
+            if (blueMarchTarget == null)
+            {
+                var targetGo = new GameObject("BlueMinionMarchTarget");
                 targetGo.transform.SetParent(registryRoot.transform);
-                target = targetGo.transform;
+                blueMarchTarget = targetGo.transform;
             }
 
-            target.position = new Vector3(playerCastle.x, 1f, playerCastle.z);
-            registry.Configure(playerPoints, enemyPoints, target);
+            blueMarchTarget.position = new Vector3(enemyCastle.x, 1f, enemyCastle.z);
+
+            Transform redMarchTarget = registryRoot.transform.Find("RedMinionMarchTarget");
+            if (redMarchTarget == null)
+            {
+                var targetGo = new GameObject("RedMinionMarchTarget");
+                targetGo.transform.SetParent(registryRoot.transform);
+                redMarchTarget = targetGo.transform;
+            }
+
+            redMarchTarget.position = new Vector3(playerCastle.x, 1f, playerCastle.z);
+
+            registry.ConfigureTeamLanes(
+                playerPoints,
+                blueEnemyPoints,
+                redEnemyPoints,
+                blueMarchTarget,
+                redMarchTarget);
         }
 
         private static Vector3 FindNamedPosition(string objectName, Vector3 fallback)
@@ -199,6 +219,38 @@ namespace MultiplayerGame.Gameplay
             }
 
             return null;
+        }
+
+        private static Transform[] CreateLaneSpawnPoints(
+            Transform parent,
+            Vector3 spawnCenter,
+            Vector3 marchForward,
+            int count,
+            string prefix)
+        {
+            spawnCenter.y = 1f;
+            Vector3 right = Vector3.Cross(Vector3.up, marchForward);
+            var points = new Transform[count];
+            Vector3[] offsets =
+            {
+                right * -3f,
+                right * -1f,
+                right * 1f,
+                right * 3f,
+            };
+
+            for (int i = 0; i < count; i++)
+            {
+                Transform sp = i < parent.childCount
+                    ? parent.GetChild(i)
+                    : new GameObject($"{prefix}_{i + 1}").transform;
+                sp.SetParent(parent);
+                sp.position = spawnCenter + offsets[i % offsets.Length];
+                sp.rotation = Quaternion.LookRotation(marchForward, Vector3.up);
+                points[i] = sp;
+            }
+
+            return points;
         }
 
         private static void EnsureLayer()

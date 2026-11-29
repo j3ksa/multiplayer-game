@@ -5,63 +5,80 @@ description: "Use when: debugging or extending the in-scene MVP loop (lobby star
 
 # Gameplay MVP Runtime (SampleScene)
 
+## Session model
+
+- **Max players:** `LobbyLimits.MaxPlayers` (2) — host roster index 0 = blue, 1 = red.
+- **Team colors:** blue slot 0, red slot 1 (`NetworkPlayerPresentation.GetTeamColor`).
+
 ## Scene layout (authoritative names)
 
-- **Player rooftop FPS tower:** standalone `Tower` prefab instance (~`40.847, 19.848, -37.447`) — player spawns here.
-- **Player castle:** `Castle 1` — objective; child **`Tower (1)`** is march target for enemies.
-- **Enemy castle:** `Castle 1 (1)` — spawn origin; child **`Tower (1)`** is enemy spawn anchor.
-- **GameplaySystems** GameObject: `NetworkObject` + `SessionManager` + `GameplayMatchController` + `WaveSpawner` + `GameplayHUD` (not under `NetworkManager`).
-- **NetworkManager:** `NetworkBootstrap`, `GameplayRuntimeBootstrap`, `ConnectionHUD`, `UnityTransport` only (no `NetworkBehaviour` children except bootstrap `MonoBehaviour`s).
+- **Blue castle:** `Castle 1` — child **`Tower`** = FPS rooftop spawn; child **`Tower (1)`** = gate / march target for **red** minions.
+- **Red castle:** `Castle 1 (1)` — same pattern; **blue** minions march to this gate.
+- **GameplaySystems** GameObject: `NetworkObject` + `SessionManager` + `GameplayMatchController` + `WaveSpawner` + `CastleHealthManager` + `GameplayHUD` (not under `NetworkManager`).
+- **SpawnPoints:** `TowerSpawnRegistry` — `PlayerSpawns`, `EnemySpawns/BlueTeamSpawns`, `EnemySpawns/RedTeamSpawns`, `BlueMinionMarchTarget`, `RedMinionMarchTarget`.
 
 ## Match start chain (host)
 
 1. `LobbyUI` → `SessionManager.StartMatch()` → `OnMatchStarted` + `BeginGameplayClientRpc`.
-2. `GameplayMatchController.StartHostGameplay()`:
-   - `PlayerSpawnService.SpawnAllConnectedPlayers()`
-   - `WaveSpawner.StartMatchWaves()`
-3. All clients: `OnGameplayBegan` hides menu/lobby (`ConnectionHUD`, `LobbyUI`).
+2. **All clients:** `GameplayMatchController` → `TeamBaseVisuals`, **disable scene `MainCamera`**, hide lobby/menu.
+3. **Host:** `CastleHealthManager.ResetForMatch()` → `PlayerSpawnService.SpawnAllConnectedPlayers()` → `WaveSpawner.StartMatchWaves()`.
 
 ## Connection before spawn
 
 - `ConnectionHUD` must call `NetworkBootstrap.PrepareSessionConnection(playerName)` **before** `StartHost` / `StartClient`.
 - Sets `ConnectionApproval = true`, `CreatePlayerObject = false`, disables auto lobby spawn.
-- **Do not** call full `NetworkBootstrap.StartHost()` for Relay — it overwrites transport relay data.
+- **Do not** call full `NetworkBootstrap.StartHost()` for Relay — it overwrites relay transport.
 
 ## Bootstrap (`GameplayRuntimeBootstrap`)
 
 Runs early (`DefaultExecutionOrder(-500)`):
 
 - `EnvironmentRuntimeSetup.Apply()` — URP material upgrade + mesh colliders on static meshes.
-- `EnsureSpawnRegistry()` — creates/updates `SpawnPoints` with player + enemy markers from castle `Tower (1)` transforms.
-- Wires `WaveSpawner` enemy prefab from serialized reference.
+- `EnsureSpawnRegistry()` — **recomputes** player rooftop spawns via `TeamVisualUtility.PlaceCastleRooftopPlayerSpawns` (mesh **bounds** on FPS `Tower`, not `position + 19.85`).
+- Builds dual enemy lanes and march targets; wires `WaveSpawner` enemy prefab.
+
+## Waves and minions (PvP lanes)
+
+- Each wave spawns **`baseEnemiesPerTeam + waveIndex * extraEnemiesPerWave`** per **team** (paired spawns: blue + red each interval).
+- **Blue minions (slot 0):** spawn blue lane → march to red gate → damage **red** castle HP.
+- **Red minions (slot 1):** spawn red lane → march to blue gate → damage **blue** castle HP.
+- Speed: `EnemyMovement.ConfigureForWave(waveIndex, minionBaseMoveSpeed, minionMoveSpeedPerWave)` on spawn (server).
+- HUD **threat count:** `MinionWaveUtility.CountLivingMinions(GetAttackerTeamSlot(localCastleIndex))` — not total enemies on map.
 
 ## Key scripts
 
 | Script | Role |
 |--------|------|
-| `PlayerSpawnService` | Host spawn/teleport players at `TowerSpawnRegistry` points |
-| `TowerTopPlayerMotor` | Owner/local WASD + rooftop radius clamp |
-| `TowerTopPlayerLook` | Owner mouse look |
+| `PlayerSpawnService` | Host spawn/teleport on roster-indexed tower roofs; `RefreshLocalView` |
+| `TowerSpawnRegistry` | Player + per-team enemy spawns + march targets |
+| `TeamVisualUtility` | Castle/tower tint, rooftop position from bounds, player spawn placement |
+| `CastleHealthManager` | Networked castle HP; minion reach applies damage |
+| `WaveSpawner` | Escalating wave count + speed config |
+| `EnemyPresentation` / `EnemyMovement` | Team color, march, reach → castle damage |
+| `NetworkPlayerPresentation` | Local camera, cursor lock, hide body, team tint |
 | `PlayerWeapon` | Owner fire → server raycast → `EnemyHealth` |
-| `NetworkPlayerPresentation` | Local camera, cursor lock, hide body mesh |
-| `EnemyMovement` | Server march; `NetworkVariable` position (NetworkTransform disabled) |
-| `GameplayInput` | Input System + legacy fallback |
+| `GameplayHUD` | IMGUI: castle HP bar, wave, threats (use `ImGuiUi`, no rich-text tags) |
 
 ## Prefabs
 
-- `Assets/Prefabs/Player.prefab` — must stay in `DefaultNetworkPrefabs` + NetworkManager PlayerPrefab.
-- `Assets/Prefabs/Enemy.prefab` — layer **Enemy** (6) for hitmask; registered in network prefab list.
+- `Assets/Prefabs/Player.prefab` — NGO player object + `EnemyPresentation` N/A.
+- `Assets/Prefabs/Enemy.prefab` — layer **Enemy** (6); `EnemyHealth`, `EnemyMovement`, `EnemyPresentation`.
 
 ## Common failures
 
 | Symptom | Likely cause |
 |---------|----------------|
-| UI hides, no player | Compile errors; spawn registry missing; approval off |
-| Pink materials | URP package missing or Built-in Standard materials |
-| No move/look | Input System package missing; not owner/local player |
-| Enemies idle | Broken enemy prefab ref; server not host; movement/sync conflict |
-| Camera black | No enabled camera; URP camera data missing on player cam |
+| Camera inside castle | Stale/wrong `PlayerSpawn_*` Y; rooftop not from tower **bounds** |
+| No player camera | Scene `MainCamera` still on; presentation not refreshed after spawn |
+| Literal `<color=gray>` in UI | IMGUI label with rich-text tags — use `ImGuiUi` |
+| Wrong minion colors/lanes | Single-lane registry; missing `BlueTeamSpawns` / `RedTeamSpawns` |
+| Pink minions | `EnemyPresentation` + `TeamVisualUtility.EnsureUrpLitRenderer` |
+| Enemies idle | Broken prefab ref; server not host; movement/sync conflict |
 
 ## Editor menu
 
-`Tools/Multiplayer/Setup Gameplay Prefabs And Scene` — refreshes prefabs, `GameplaySystems`, spawn points (preferred for clean YAML vs runtime-only bootstrap).
+`Tools/Multiplayer/Setup Gameplay Prefabs And Scene` — adds `CastleHealthManager`, dual lanes, rooftop player spawns (`TeamVisualUtility`). Prefer runtime bootstrap refresh every play for spawn **positions**.
+
+## Postmortem
+
+See `.agents/postmortems/two-player-teams-castle-waves.md`.

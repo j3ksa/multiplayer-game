@@ -19,8 +19,11 @@ description: "Use when: you need the required player flow for host, join, lobby 
 3. Each client toggles ready.
 4. Host starts match → `SessionManager.StartMatch()`.
 5. **All clients:** `BeginGameplayClientRpc` hides menu/lobby.
-6. **Host only:** `GameplayMatchController` spawns players on tower spawns + starts `WaveSpawner`.
-7. Gameplay in **same scene** (`loadSceneOnMatchStart` false on `SessionManager`).
+6. **Host only:** `GameplayMatchController` resets `CastleHealthManager`, spawns players on **per-team tower roofs**, starts `WaveSpawner` (dual lanes, escalating count/speed).
+7. **All clients:** disable scene `MainCamera`; team tint on castles; `GameplayHUD` (wave, local castle HP, threat count).
+8. Gameplay in **same scene** (`loadSceneOnMatchStart` false on `SessionManager`).
+
+**Lobby size:** 2 players max (`LobbyLimits`).
 
 ## Planned (not fully implemented)
 
@@ -34,6 +37,11 @@ description: "Use when: you need the required player flow for host, join, lobby 
 - Synchronized player list via `SessionManager` + `PlayerData`
 - Host-controlled start when all ready (existing lobby logic)
 - No separate map select in MVP
+
+## Castle HP (MVP)
+
+- `CastleHealthManager` on `GameplaySystems`; minion reach at opponent gate reduces that castle’s HP (server).
+- End-of-match on zero HP **not yet implemented** (no summary UI).
 
 ## End-of-Match (target)
 

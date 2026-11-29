@@ -30,12 +30,15 @@ description: "Use when: you need the planned implementation phases, high-level d
 
 ## Phase 3 (In progress)
 
-- [x] Enemy waves — spawn at enemy castle `Tower (1)`, march to player castle `Tower (1)` (`WaveSpawner`, `EnemyMovement`).
+- [x] Dual-lane waves — per-team spawns at own castle, march to opponent gate (`TowerSpawnRegistry`, `WaveSpawner`).
+- [x] Escalating wave size and minion speed per wave index.
 - [x] Hitscan shooting and host damage (`PlayerWeapon`, `EnemyHealth`).
 - [x] Enemy health replication (`NetworkVariable`).
-- [ ] Player / castle objective damage when enemies arrive.
+- [x] Castle HP when minions reach gate (`CastleHealthManager`); IMGUI wave/HP HUD (`GameplayHUD`).
+- [x] 2-player lobby cap and team color coding (players, castles, minions).
+- [ ] End match when castle HP = 0 (win/loss flow).
 - [ ] Tower placement validation.
-- [ ] Score, wave UI, and full round state sync.
+- [ ] Canvas/TMP gameplay HUD (replace or augment IMGUI).
 
 ## Phase 4 (Not started)
 
@@ -46,7 +49,7 @@ description: "Use when: you need the planned implementation phases, high-level d
 ## Supporting work completed
 
 - [x] URP + Input System packages and pink-material / missing-script mitigation (`EnvironmentRuntimeSetup`, `unity-project-setup` skill).
-- [x] Postmortem for lobby → gameplay debugging (`.agents/postmortems/lobby-to-gameplay-mvp.md`).
+- [x] Postmortems: `lobby-to-gameplay-mvp.md`, `two-player-teams-castle-waves.md`.
 
 ## Notes
 

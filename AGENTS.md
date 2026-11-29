@@ -4,7 +4,7 @@
 
 Blueprint for AI contributors. Treat this file and `.agents/skills` as the architectural source of truth.
 
-**Maturity:** Unity 6 project with working **lobby → in-scene gameplay MVP** (tower-top FPS, waves, shooting). Not all roadmap phases are done — see `implementation-roadmap` skill and `.agents/postmortems/lobby-to-gameplay-mvp.md`.
+**Maturity:** Unity 6 project with **2-player lobby → in-scene PvP defense** (tower-top FPS, dual-lane waves, castle HP, team colors). Not all roadmap phases are done — see `implementation-roadmap` and postmortems under `.agents/postmortems/`.
 
 ## Project Intent
 
@@ -15,7 +15,7 @@ Unity multiplayer tower defense for PC with FPS on the tower roof. Long-term: Pv
 - Unity `6000.4.2f1`.
 - Packages: NGO `2.13.3`, UTP, Relay/Auth, **URP `17.4.0`**, **Input System `1.19.0`**.
 - **Networking:** `NetworkBootstrap`, `SessionManager`, `PlayerData`, `ConnectionHUD` (Relay + Direct IP), `LANDiscoveryManager`.
-- **Gameplay (MVP):** `GameplayMatchController`, `PlayerSpawnService`, `WaveSpawner`, player/enemy prefabs, `GameplayRuntimeBootstrap`, `EnvironmentRuntimeSetup`.
+- **Gameplay (MVP):** `GameplayMatchController`, `PlayerSpawnService`, `WaveSpawner`, `CastleHealthManager`, dual-lane `TowerSpawnRegistry`, team visuals, player/enemy prefabs, `GameplayRuntimeBootstrap`, `EnvironmentRuntimeSetup`.
 - **UI:** Connection HUD, lobby (`LobbyUI`), gameplay HUD (mixed Canvas + IMGUI fallbacks).
 - **Editor:** `BuildHelper`, multiplayer setup menu under `Tools/Multiplayer`.
 
@@ -37,7 +37,7 @@ Host authoritative for: lobby, match start, waves, enemy movement simulation, da
 - **NGO 2.13:** Use `NetworkObject.InScenePlaced`, not `IsSceneObject`. Avoid invalid `GetComponent() ?? AddComponent()` as a standalone statement — use helper patterns (`GetOrAdd` where present).
 - **Enemies:** Server moves transforms; prefer `NetworkVariable` position sync with `NetworkTransform` **disabled** unless owner authority is aligned.
 - **URP:** No hard dependency on URP asm in runtime scripts if it causes compile breaks — use prefab setup or reflection for optional components.
-- **UI rule:** uGUI + TMP with `[SerializeField]` hooks; IMGUI fallback only when references unassigned.
+- **UI rule:** uGUI + TMP with `[SerializeField]` hooks; IMGUI fallback only when references unassigned. **Do not** put `<color=` / `<b>` markup in IMGUI strings — use `ImGuiUi` (`GUI.color` / bold style).
 - Update **README.md** when architecture or player-facing flow materially changes.
 - Read **`gameplay-mvp-runtime`** before changing spawn/waves/castles/match start.
 
@@ -60,12 +60,13 @@ Postmortems: `.agents/postmortems/`.
 
 - Event-driven match phase (`SessionManager`, `GameplayMatchController`).
 - Host validates shots and spawns; clients own input and local camera.
-- Scene anchors: `Castle 1`, `Castle 1 (1)`, child `Tower (1)` for spawn/march (see gameplay-mvp-runtime).
+- Scene anchors: `Castle 1` (blue), `Castle 1 (1)` (red); child `Tower` = FPS roof spawn; `Tower (1)` = gate; per-team enemy lanes (see `gameplay-mvp-runtime`).
+- **Lobby cap:** `LobbyLimits.MaxPlayers` (2); Relay and approval use the same limit.
 
 ## Known Open Decisions
 
 - Lobby listing backend vs join-code-only.
-- Max players per session.
+- ~~Max players per session.~~ **Set to 2** (`LobbyLimits`).
 - Dedicated gameplay scene naming and loading.
 - Dedicated server vs host-only.
 

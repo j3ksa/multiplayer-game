@@ -85,8 +85,8 @@ After host lobby start, each player should:
 ## Open Follow-Ups
 
 - [ ] End-of-match UI and return to lobby.
-- [ ] Player castle / tower objective damage when enemies arrive.
-- [ ] Score + wave HUD polish (Canvas, not only IMGUI).
+- [x] Player castle damage when minions reach gate — see `two-player-teams-castle-waves.md` (`CastleHealthManager`).
+- [ ] Score + wave HUD polish (Canvas, not only IMGUI); partial IMGUI in `GameplayHUD`.
 - [ ] Optional dedicated gameplay scene (`SessionManager.loadSceneOnMatchStart`).
 - [ ] Replace runtime material/collider hacks with one-time Editor setup + committed scene YAML.
 - [ ] Multi-client playtest (client ownership, tracer RPC dedup).

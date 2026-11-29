@@ -1,0 +1,104 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace MultiplayerGame.Gameplay
+{
+    /// <summary>
+    /// Synced health for both team castles. Server applies damage when enemy minions reach the gates.
+    /// </summary>
+    public class CastleHealthManager : NetworkBehaviour
+    {
+        public static CastleHealthManager Instance { get; private set; }
+
+        [SerializeField] private int maxCastleHealth = 100;
+        [SerializeField] private int damagePerMinionReach = 10;
+
+        private readonly NetworkVariable<int> blueCastleHealth = new NetworkVariable<int>(
+            100,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> redCastleHealth = new NetworkVariable<int>(
+            100,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public int MaxCastleHealth => maxCastleHealth;
+        public int DamagePerMinionReach => damagePerMinionReach;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                return;
+            }
+
+            Instance = this;
+        }
+
+        public override void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        /// <summary>
+        /// Blue minions (slot 0) damage the red castle; red minions (slot 1) damage the blue castle.
+        /// </summary>
+        public void RegisterMinionReachedCastle(int minionTeamSlot)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            int defendedCastleIndex = minionTeamSlot == 0 ? 1 : 0;
+            ApplyDamageToCastle(defendedCastleIndex, damagePerMinionReach);
+        }
+
+        public void ResetForMatch()
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            blueCastleHealth.Value = maxCastleHealth;
+            redCastleHealth.Value = maxCastleHealth;
+        }
+
+        public int GetCastleHealth(int castleIndex)
+        {
+            return castleIndex == 0 ? blueCastleHealth.Value : redCastleHealth.Value;
+        }
+
+        public float GetCastleHealthNormalized(int castleIndex)
+        {
+            if (maxCastleHealth <= 0)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp01((float)GetCastleHealth(castleIndex) / maxCastleHealth);
+        }
+
+        private void ApplyDamageToCastle(int castleIndex, int amount)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            if (castleIndex == 0)
+            {
+                blueCastleHealth.Value = Mathf.Max(0, blueCastleHealth.Value - amount);
+            }
+            else
+            {
+                redCastleHealth.Value = Mathf.Max(0, redCastleHealth.Value - amount);
+            }
+        }
+    }
+}

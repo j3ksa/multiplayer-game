@@ -58,7 +58,7 @@ namespace MultiplayerGame.Networking
         private string currentAddress = "127.0.0.1";
         private ushort currentPort = 7777;
         private int currentPlayers = 1;
-        private int maxPlayers = 4;
+        private int maxPlayers = LobbyLimits.MaxPlayers;
 
         private void Awake()
         {

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using MultiplayerGame.Networking;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -9,14 +11,46 @@ namespace MultiplayerGame.Gameplay
     /// </summary>
     public class NetworkPlayerPresentation : NetworkBehaviour
     {
+        public static readonly Color TeamBlue = new Color(0.25f, 0.55f, 1f);
+        public static readonly Color TeamRed = new Color(1f, 0.3f, 0.25f);
+
+
         [SerializeField] private Camera playerCamera;
         [SerializeField] private AudioListener audioListener;
+
+        private readonly NetworkVariable<byte> teamSlot = new NetworkVariable<byte>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public static Color GetTeamColor(int slotIndex)
+        {
+            return slotIndex == 0 ? TeamBlue : TeamRed;
+        }
+
+        public void RefreshLocalView()
+        {
+            if (!IsSpawned)
+            {
+                return;
+            }
+
+            ApplyLocalView(IsOwner || IsLocalPlayer);
+        }
 
         public override void OnNetworkSpawn()
         {
             ResolveCamera();
             bool localView = IsOwner || IsLocalPlayer;
             ApplyLocalView(localView);
+
+            if (IsServer)
+            {
+                AssignTeamSlot();
+            }
+
+            teamSlot.OnValueChanged += HandleTeamSlotChanged;
+            ApplyTeamColor();
         }
 
         public override void OnGainedOwnership()
@@ -37,6 +71,8 @@ namespace MultiplayerGame.Gameplay
 
         public override void OnNetworkDespawn()
         {
+            teamSlot.OnValueChanged -= HandleTeamSlotChanged;
+
             if (IsOwner || IsLocalPlayer)
             {
                 Cursor.lockState = CursorLockMode.None;
@@ -120,6 +156,52 @@ namespace MultiplayerGame.Gameplay
             DisableOtherCameras(playerCamera);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
+        }
+
+        private void AssignTeamSlot()
+        {
+            if (SessionManager.Instance != null)
+            {
+                for (int i = 0; i < SessionManager.Instance.Players.Count; i++)
+                {
+                    if (SessionManager.Instance.Players[i].ClientId == OwnerClientId)
+                    {
+                        teamSlot.Value = (byte)Mathf.Clamp(i, 0, 1);
+                        return;
+                    }
+                }
+            }
+
+            var clientIds = new List<ulong>();
+            foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+            {
+                clientIds.Add(clientId);
+            }
+
+            clientIds.Sort();
+            int index = clientIds.IndexOf(OwnerClientId);
+            if (index < 0)
+            {
+                index = 0;
+            }
+
+            teamSlot.Value = (byte)Mathf.Clamp(index, 0, 1);
+        }
+
+        private void HandleTeamSlotChanged(byte previous, byte current)
+        {
+            ApplyTeamColor();
+        }
+
+        private void ApplyTeamColor()
+        {
+            MeshRenderer bodyRenderer = GetComponent<MeshRenderer>();
+            if (bodyRenderer == null)
+            {
+                return;
+            }
+
+            TeamVisualUtility.ApplySolidTeamColor(bodyRenderer, GetTeamColor(teamSlot.Value));
         }
 
         private static void EnsureUrpCameraData(Camera camera)

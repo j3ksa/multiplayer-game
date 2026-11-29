@@ -74,5 +74,5 @@ Host match start: `PlayerSpawnService.SpawnAsPlayerObject` per connected client 
 ## Open decisions
 
 - Lobby service vs join-code only (server list UX exists; backend TBD)
-- Max players per session
+- ~~Max players per session~~ **MVP fixed at 2** (`LobbyLimits.MaxPlayers`)
 - Dedicated server vs host-only long-term

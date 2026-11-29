@@ -814,7 +814,7 @@ MonoBehaviour:
   joinDirectButton: {fileID: 0}
   statusMessageText: {fileID: 0}
   useFallbackOnGUI: 1
-  defaultMaxConnections: 4
+  defaultMaxConnections: 2
   targetIp: 127.0.0.1
   targetPort: 7777
 --- !u!114 &470831897
@@ -919,7 +919,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Networking.NetworkBootstrap
   defaultAddress: 127.0.0.1
   defaultPort: 7777
-  maxPlayers: 4
+  maxPlayers: 2
   defaultPlayerName: Player
 --- !u!114 &470831901
 MonoBehaviour:
@@ -2166,6 +2166,7 @@ GameObject:
   - component: {fileID: 881234567000000005}
   - component: {fileID: 881234567000000006}
   - component: {fileID: 881234567000000007}
+  - component: {fileID: 881234567000000008}
   m_Layer: 0
   m_Name: GameplaySystems
   m_TagString: Untagged
@@ -2259,14 +2260,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.WaveSpawner
   ShowTopMostFoldoutHeaderGroup: 1
   enemyPrefab: {fileID: 4100010006, guid: 8bb9cd82e5f3041a0c6d7e8f9a0b1c2d, type: 3}
-  waves:
-  - enemyCount: 3
-    spawnInterval: 1.5
-  - enemyCount: 5
-    spawnInterval: 1.2
-  - enemyCount: 8
-    spawnInterval: 1
+  totalWaves: 8
+  baseEnemiesPerTeam: 2
+  extraEnemiesPerWave: 2
+  spawnInterval: 1.2
   delayBetweenWaves: 5
+  minionBaseMoveSpeed: 3.5
+  minionMoveSpeedPerWave: 0.45
 --- !u!114 &881234567000000007
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2279,8 +2279,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90114, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.UI.GameplayHUD
-  waveSpawner: {fileID: 0}
+  waveSpawner: {fileID: 881234567000000006}
   showCrosshair: 1
+--- !u!114 &881234567000000008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 881234567000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f9010b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.CastleHealthManager
+  ShowTopMostFoldoutHeaderGroup: 1
+  maxCastleHealth: 100
+  damagePerMinionReach: 10
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

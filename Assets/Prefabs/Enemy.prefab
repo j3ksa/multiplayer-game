@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 4100010007}
   - component: {fileID: 4100010008}
   - component: {fileID: 4100010009}
+  - component: {fileID: 4100010010}
   m_Layer: 6
   m_Name: Enemy
   m_TagString: Untagged
@@ -202,3 +203,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.EnemyMovement
   moveSpeed: 3.5
   moveTargetOverride: {fileID: 0}
+--- !u!114 &4100010010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4100010001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f9010a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.EnemyPresentation

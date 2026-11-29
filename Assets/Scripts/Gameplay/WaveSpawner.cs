@@ -1,25 +1,23 @@
 using System.Collections;
+using MultiplayerGame.Networking;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace MultiplayerGame.Gameplay
 {
-    [System.Serializable]
-    public struct WaveDefinition
-    {
-        public int enemyCount;
-        public float spawnInterval;
-    }
-
     /// <summary>
-    /// Host-authoritative enemy wave spawner.
-    /// Place on GameplaySystems alongside SessionManager.
+    /// Host-authoritative enemy wave spawner with escalating minion counts per wave.
     /// </summary>
     public class WaveSpawner : NetworkBehaviour
     {
         [SerializeField] private NetworkObject enemyPrefab;
-        [SerializeField] private WaveDefinition[] waves;
+        [SerializeField] private int totalWaves = 8;
+        [SerializeField] private int baseEnemiesPerTeam = 2;
+        [SerializeField] private int extraEnemiesPerWave = 2;
+        [SerializeField] private float spawnInterval = 1.2f;
         [SerializeField] private float delayBetweenWaves = 5f;
+        [SerializeField] private float minionBaseMoveSpeed = 3.5f;
+        [SerializeField] private float minionMoveSpeedPerWave = 0.45f;
 
         private readonly NetworkVariable<int> currentWaveIndex = new NetworkVariable<int>(
             -1,
@@ -35,6 +33,7 @@ namespace MultiplayerGame.Gameplay
         private Coroutine waveRoutine;
 
         public int CurrentWaveDisplay => currentWaveIndex.Value + 1;
+        public int TotalWaves => Mathf.Max(1, totalWaves);
         public int EnemiesAlive => enemiesAliveInWave.Value;
 
         public void ConfigureEnemyPrefab(NetworkObject prefab)
@@ -60,6 +59,11 @@ namespace MultiplayerGame.Gameplay
             // Reserved for UI hooks
         }
 
+        public int GetEnemiesPerTeamForWave(int waveIndex)
+        {
+            return baseEnemiesPerTeam + waveIndex * extraEnemiesPerWave;
+        }
+
         public void StartMatchWaves()
         {
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || wavesStarted)
@@ -71,16 +75,6 @@ namespace MultiplayerGame.Gameplay
             {
                 Debug.LogError("[WaveSpawner] Enemy prefab is not assigned.");
                 return;
-            }
-
-            if (waves == null || waves.Length == 0)
-            {
-                waves = new[]
-                {
-                    new WaveDefinition { enemyCount = 3, spawnInterval = 1.5f },
-                    new WaveDefinition { enemyCount = 5, spawnInterval = 1.2f },
-                    new WaveDefinition { enemyCount = 8, spawnInterval = 1f },
-                };
             }
 
             wavesStarted = true;
@@ -107,18 +101,19 @@ namespace MultiplayerGame.Gameplay
                 yield break;
             }
 
-            for (int w = 0; w < waves.Length; w++)
+            for (int w = 0; w < totalWaves; w++)
             {
                 currentWaveIndex.Value = w;
-                WaveDefinition wave = waves[w];
+                int enemiesPerTeam = GetEnemiesPerTeamForWave(w);
                 int spawned = 0;
 
-                while (spawned < wave.enemyCount)
+                while (spawned < enemiesPerTeam)
                 {
-                    SpawnEnemy(registry, spawned);
+                    SpawnEnemy(registry, teamSlot: 0, localSpawnIndex: spawned);
+                    SpawnEnemy(registry, teamSlot: 1, localSpawnIndex: spawned);
                     spawned++;
                     enemiesAliveInWave.Value = CountAliveEnemies();
-                    yield return new WaitForSeconds(wave.spawnInterval);
+                    yield return new WaitForSeconds(spawnInterval);
                 }
 
                 while (CountAliveEnemies() > 0)
@@ -128,7 +123,7 @@ namespace MultiplayerGame.Gameplay
                 }
 
                 enemiesAliveInWave.Value = 0;
-                if (w < waves.Length - 1)
+                if (w < totalWaves - 1)
                 {
                     yield return new WaitForSeconds(delayBetweenWaves);
                 }
@@ -181,10 +176,25 @@ namespace MultiplayerGame.Gameplay
             return false;
         }
 
-        private void SpawnEnemy(TowerSpawnRegistry registry, int spawnIndex)
+        private void SpawnEnemy(TowerSpawnRegistry registry, int teamSlot, int localSpawnIndex)
         {
-            Transform spawnPoint = registry.GetEnemySpawnPoint(spawnIndex);
+            Transform spawnPoint = registry.GetEnemySpawnPoint(teamSlot, localSpawnIndex);
             NetworkObject instance = Instantiate(enemyPrefab, spawnPoint.position, spawnPoint.rotation);
+
+            var presentation = instance.GetComponent<EnemyPresentation>();
+            if (presentation == null)
+            {
+                presentation = instance.gameObject.AddComponent<EnemyPresentation>();
+            }
+
+            presentation.SetPendingTeamSlot(teamSlot);
+
+            var movement = instance.GetComponent<EnemyMovement>();
+            if (movement != null)
+            {
+                movement.ConfigureForWave(currentWaveIndex.Value, minionBaseMoveSpeed, minionMoveSpeedPerWave);
+            }
+
             instance.Spawn(true);
         }
 
