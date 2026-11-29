@@ -17,6 +17,7 @@ namespace MultiplayerGame.Gameplay
         {
             EnsureLayer();
             EnsureScenePlayerDisabled();
+            EnvironmentRuntimeSetup.Apply();
             EnsureNetworkBootstrap();
             EnsureGameplaySystems();
         }
@@ -24,8 +25,13 @@ namespace MultiplayerGame.Gameplay
         private static void EnsureScenePlayerDisabled()
         {
             var scenePlayer = GameObject.Find("Player");
-            if (scenePlayer != null && scenePlayer.GetComponent<NetworkObject>() != null
-                && scenePlayer.GetComponent<NetworkObject>().IsSceneObject)
+            if (scenePlayer == null)
+            {
+                return;
+            }
+
+            var networkObject = scenePlayer.GetComponent<NetworkObject>();
+            if (networkObject != null && networkObject.InScenePlaced)
             {
                 scenePlayer.SetActive(false);
             }
@@ -38,7 +44,7 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
-            var nm = NetworkManager.Singleton ?? FindFirstObjectByType<NetworkManager>();
+            var nm = NetworkManager.Singleton ?? FindAnyObjectByType<NetworkManager>();
             if (nm != null && nm.GetComponent<NetworkBootstrap>() == null)
             {
                 nm.gameObject.AddComponent<NetworkBootstrap>();
@@ -47,78 +53,152 @@ namespace MultiplayerGame.Gameplay
 
         private void EnsureGameplaySystems()
         {
+            GameObject systems;
             if (SessionManager.Instance != null)
             {
-                return;
+                systems = SessionManager.Instance.gameObject;
             }
-
-            var existing = GameObject.Find("GameplaySystems");
-            if (existing != null && existing.GetComponent<SessionManager>() != null)
+            else
             {
-                existing.GetComponent<WaveSpawner>()?.ConfigureEnemyPrefab(enemyPrefab);
-                EnsureSpawnRegistry();
-                return;
+                systems = GameObject.Find("GameplaySystems") ?? new GameObject("GameplaySystems");
             }
 
-            var systems = existing ?? new GameObject("GameplaySystems");
-            systems.GetComponent<NetworkObject>() ?? systems.AddComponent<NetworkObject>();
-            systems.GetComponent<SessionManager>() ?? systems.AddComponent<SessionManager>();
-            systems.GetComponent<GameplayMatchController>() ?? systems.AddComponent<GameplayMatchController>();
-            var waveSpawner = systems.GetComponent<WaveSpawner>() ?? systems.AddComponent<WaveSpawner>();
-            systems.GetComponent<GameplayHUD>() ?? systems.AddComponent<GameplayHUD>();
+            GetOrAdd<NetworkObject>(systems);
+            GetOrAdd<SessionManager>(systems);
+            GetOrAdd<GameplayMatchController>(systems);
+            var waveSpawner = GetOrAdd<WaveSpawner>(systems);
+            GetOrAdd<GameplayHUD>(systems);
 
             waveSpawner.ConfigureEnemyPrefab(enemyPrefab);
             EnsureSpawnRegistry();
         }
 
+        private static T GetOrAdd<T>(GameObject go) where T : Component
+        {
+            T component = go.GetComponent<T>();
+            return component != null ? component : go.AddComponent<T>();
+        }
+
         private static void EnsureSpawnRegistry()
         {
-            if (TowerSpawnRegistry.Instance != null)
-            {
-                return;
-            }
+            Vector3 towerTop = new Vector3(40.847f, 19.848f, -37.447f);
+            Transform playerCastleRoot = FindNamed("Castle 1");
+            Transform enemyCastleRoot = FindNamed("Castle 1 (1)");
+            Transform playerGate = FindChildByName(playerCastleRoot, "Tower (1)");
+            Transform enemyGate = FindChildByName(enemyCastleRoot, "Tower (1)");
+
+            Vector3 playerCastle = playerGate != null
+                ? playerGate.position
+                : FindNamedPosition("Castle 1", new Vector3(26.35f, 0f, 60.16f));
+            Vector3 enemyCastle = enemyGate != null
+                ? enemyGate.position
+                : FindNamedPosition("Castle 1 (1)", new Vector3(7.6f, 0f, -176.8f));
 
             var registryRoot = GameObject.Find("SpawnPoints") ?? new GameObject("SpawnPoints");
             var registry = registryRoot.GetComponent<TowerSpawnRegistry>()
                            ?? registryRoot.AddComponent<TowerSpawnRegistry>();
 
-            if (registry.PlayerSpawnPoints != null && registry.PlayerSpawnPoints.Length > 0)
+            Transform[] playerPoints = registry.PlayerSpawnPoints;
+            if (playerPoints == null || playerPoints.Length == 0)
             {
-                return;
+                var playerParent = new GameObject("PlayerSpawns").transform;
+                playerParent.SetParent(registryRoot.transform);
+                playerPoints = new Transform[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    var sp = new GameObject($"PlayerSpawn_{i + 1}").transform;
+                    sp.SetParent(playerParent);
+                    float angle = (Mathf.PI * 2f * i) / 4f;
+                    sp.position = towerTop + new Vector3(Mathf.Cos(angle) * 2f, 0f, Mathf.Sin(angle) * 2f);
+                    sp.rotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
+                    playerPoints[i] = sp;
+                }
             }
 
-            Vector3 towerTop = new Vector3(40.847f, 19.848f, -37.447f);
-            var playerParent = new GameObject("PlayerSpawns").transform;
-            playerParent.SetParent(registryRoot.transform);
-            var points = new Transform[4];
-            for (int i = 0; i < 4; i++)
+            var enemyParent = registryRoot.transform.Find("EnemySpawns");
+            if (enemyParent == null)
             {
-                var sp = new GameObject($"PlayerSpawn_{i + 1}").transform;
-                sp.SetParent(playerParent);
-                float angle = (Mathf.PI * 2f * i) / 4f;
-                sp.position = towerTop + new Vector3(Mathf.Cos(angle) * 2f, 0f, Mathf.Sin(angle) * 2f);
-                sp.rotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
-                points[i] = sp;
+                enemyParent = new GameObject("EnemySpawns").transform;
+                enemyParent.SetParent(registryRoot.transform);
             }
 
-            var enemyParent = new GameObject("EnemySpawns").transform;
-            enemyParent.SetParent(registryRoot.transform);
-            Vector3 castle = new Vector3(7.6f, 0.5f, -176.8f);
-            var enemyPoints = new Transform[4];
+            Vector3 toPlayerCastle = playerCastle - enemyCastle;
+            toPlayerCastle.y = 0f;
+            if (toPlayerCastle.sqrMagnitude < 1f)
+            {
+                toPlayerCastle = Vector3.forward;
+            }
+
+            Vector3 forward = toPlayerCastle.normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 spawnCenter = enemyCastle + forward * 4f;
+            spawnCenter.y = 1f;
+
+            Transform[] enemyPoints = new Transform[4];
+            Vector3[] offsets =
+            {
+                right * -3f,
+                right * -1f,
+                right * 1f,
+                right * 3f,
+            };
             for (int i = 0; i < 4; i++)
             {
-                var sp = new GameObject($"EnemySpawn_{i + 1}").transform;
+                Transform sp = i < enemyParent.childCount
+                    ? enemyParent.GetChild(i)
+                    : new GameObject($"EnemySpawn_{i + 1}").transform;
                 sp.SetParent(enemyParent);
-                float angle = (Mathf.PI * 2f * i) / 4f;
-                sp.position = castle + new Vector3(Mathf.Cos(angle) * 30f, 0f, Mathf.Sin(angle) * 30f);
+                sp.position = spawnCenter + offsets[i];
+                sp.rotation = Quaternion.LookRotation(forward, Vector3.up);
                 enemyPoints[i] = sp;
             }
 
-            var target = new GameObject("EnemyTarget").transform;
-            target.SetParent(registryRoot.transform);
-            target.position = castle;
+            Transform target = registryRoot.transform.Find("EnemyTarget");
+            if (target == null)
+            {
+                var targetGo = new GameObject("EnemyTarget");
+                targetGo.transform.SetParent(registryRoot.transform);
+                target = targetGo.transform;
+            }
 
-            registry.Configure(points, enemyPoints, target);
+            target.position = new Vector3(playerCastle.x, 1f, playerCastle.z);
+            registry.Configure(playerPoints, enemyPoints, target);
+        }
+
+        private static Vector3 FindNamedPosition(string objectName, Vector3 fallback)
+        {
+            Transform found = FindNamed(objectName);
+            return found != null ? found.position : fallback;
+        }
+
+        private static Transform FindNamed(string objectName)
+        {
+            var found = GameObject.Find(objectName);
+            return found != null ? found.transform : null;
+        }
+
+        private static Transform FindChildByName(Transform root, string childName)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            if (root.name == childName)
+            {
+                return root;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindChildByName(root.GetChild(i), childName);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         private static void EnsureLayer()

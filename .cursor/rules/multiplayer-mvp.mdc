@@ -1,0 +1,17 @@
+---
+description: NGO multiplayer MVP pitfalls and required connection flow
+globs: Assets/Scripts/**/*.cs
+alwaysApply: true
+---
+
+# Multiplayer MVP rules
+
+- Call `NetworkBootstrap.PrepareSessionConnection` before any `StartHost` / `StartClient` from UI.
+- Do not attach `NetworkBehaviour` to `NetworkManager` hierarchy; use `GameplaySystems` + `NetworkObject`.
+- Defer player spawn to match start via `PlayerSpawnService`; approval must set `CreatePlayerObject = false`.
+- NGO 2.13: use `InScenePlaced`; spawn players with `NetworkObject.SpawnAsPlayerObject`.
+- Enemy server movement: do not leave `NetworkTransform` enabled unless owner authority matches server writes.
+- URP package and URP materials required; avoid referencing URP assemblies from runtime if it breaks Assembly-CSharp.
+- Castle spawn targets: `Castle 1 (1)` / `Tower (1)` spawn, `Castle 1` / `Tower (1)` march target.
+
+Full context: `AGENTS.md`, `.agents/skills/gameplay-mvp-runtime/SKILL.md`, `.agents/postmortems/lobby-to-gameplay-mvp.md`.

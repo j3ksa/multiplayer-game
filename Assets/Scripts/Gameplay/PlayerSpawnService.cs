@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using MultiplayerGame.Networking;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -45,34 +44,64 @@ namespace MultiplayerGame.Gameplay
                     continue;
                 }
 
+                Transform spawn = registry.GetPlayerSpawnPoint(clientId);
+                Vector3 position = spawn.position + Vector3.up * 0.2f;
+                Quaternion rotation = spawn.rotation;
+
                 if (NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var client)
                     && client.PlayerObject != null)
                 {
+                    PlaceExistingPlayer(client.PlayerObject, position, rotation);
                     spawnedClientIds.Add(clientId);
+                    Debug.Log($"[PlayerSpawnService] Moved existing player for client {clientId} to {position}");
                     continue;
                 }
 
-                Transform spawn = registry.GetPlayerSpawnPoint(clientId);
-                Vector3 position = spawn.position;
-                Quaternion rotation = spawn.rotation;
-
-                NetworkObject playerNetObj = NetworkManager.Singleton.SpawnManager.SpawnAsPlayerObject(
-                    clientId,
-                    playerPrefab,
-                    position,
-                    rotation);
-
-                if (playerNetObj != null)
+                GameObject instance = Object.Instantiate(playerPrefab, position, rotation);
+                NetworkObject playerNetObj = instance.GetComponent<NetworkObject>();
+                if (playerNetObj == null)
                 {
-                    var motor = playerNetObj.GetComponent<TowerTopPlayerMotor>();
-                    if (motor != null)
-                    {
-                        motor.SetSpawnAnchor(position);
-                    }
-
-                    spawnedClientIds.Add(clientId);
-                    Debug.Log($"[PlayerSpawnService] Spawned player for client {clientId} at {position}");
+                    Object.Destroy(instance);
+                    Debug.LogError("[PlayerSpawnService] PlayerPrefab is missing a NetworkObject.");
+                    continue;
                 }
+
+                playerNetObj.SpawnAsPlayerObject(clientId, true);
+                if (playerNetObj.OwnerClientId != clientId)
+                {
+                    playerNetObj.ChangeOwnership(clientId);
+                }
+
+                ApplySpawnAnchor(playerNetObj, position);
+                spawnedClientIds.Add(clientId);
+                Debug.Log($"[PlayerSpawnService] Spawned player for client {clientId} at {position}");
+            }
+        }
+
+        private static void PlaceExistingPlayer(NetworkObject playerObject, Vector3 position, Quaternion rotation)
+        {
+            var characterController = playerObject.GetComponent<CharacterController>();
+            if (characterController != null)
+            {
+                characterController.enabled = false;
+            }
+
+            playerObject.transform.SetPositionAndRotation(position, rotation);
+
+            if (characterController != null)
+            {
+                characterController.enabled = true;
+            }
+
+            ApplySpawnAnchor(playerObject, position);
+        }
+
+        private static void ApplySpawnAnchor(NetworkObject playerNetObj, Vector3 position)
+        {
+            var motor = playerNetObj.GetComponent<TowerTopPlayerMotor>();
+            if (motor != null)
+            {
+                motor.SetSpawnAnchor(position);
             }
         }
     }

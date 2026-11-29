@@ -106,6 +106,7 @@ namespace MultiplayerGame.UI
 
             playerNameInput = PlayerPrefs.GetString("Multiplayer_PlayerName", $"Player_{UnityEngine.Random.Range(100, 999)}");
             hostLobbyName = $"{playerNameInput}'s Match";
+            maxPlayersInput = Mathf.Max(2, defaultMaxConnections);
             directIpInput = targetIp;
             directPortInput = targetPort.ToString();
         }
@@ -598,6 +599,27 @@ namespace MultiplayerGame.UI
 
         #region Networking Operations
 
+        private void PrepareSessionConnection()
+        {
+            NetworkBootstrap bootstrap = NetworkBootstrap.Instance;
+            if (bootstrap == null && NetworkManager.Singleton != null)
+            {
+                bootstrap = NetworkManager.Singleton.GetComponent<NetworkBootstrap>();
+                if (bootstrap == null)
+                {
+                    bootstrap = NetworkManager.Singleton.gameObject.AddComponent<NetworkBootstrap>();
+                }
+            }
+
+            if (bootstrap == null)
+            {
+                Debug.LogError("[ConnectionHUD] NetworkBootstrap is missing; cannot prepare connection approval.");
+                return;
+            }
+
+            bootstrap.PrepareSessionConnection(playerNameInput);
+        }
+
         private void JoinDiscoveredServer(DiscoveredServer server)
         {
             SetStatus($"Joining '{server.ServerName}'...");
@@ -647,6 +669,7 @@ namespace MultiplayerGame.UI
                     allocation.ConnectionData
                 );
 
+                PrepareSessionConnection();
                 bool started = NetworkManager.Singleton.StartHost();
                 if (started)
                 {
@@ -709,6 +732,7 @@ namespace MultiplayerGame.UI
                     joinAllocation.HostConnectionData
                 );
 
+                PrepareSessionConnection();
                 bool started = NetworkManager.Singleton.StartClient();
                 if (started)
                 {
@@ -749,6 +773,7 @@ namespace MultiplayerGame.UI
                 transport.SetConnectionData("0.0.0.0", port);
             }
 
+            PrepareSessionConnection();
             bool started = NetworkManager.Singleton.StartHost();
             if (started)
             {
@@ -789,6 +814,7 @@ namespace MultiplayerGame.UI
                 transport.SetConnectionData(ip, port);
             }
 
+            PrepareSessionConnection();
             bool started = NetworkManager.Singleton.StartClient();
             if (started)
             {

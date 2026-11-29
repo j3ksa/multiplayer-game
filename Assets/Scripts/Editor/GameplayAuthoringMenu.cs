@@ -56,11 +56,19 @@ namespace MultiplayerGame.Editor
             {
                 var camGo = new GameObject("PlayerCamera");
                 camGo.transform.SetParent(root.transform);
-                camGo.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+                camGo.transform.localPosition = new Vector3(0f, 1.65f, 0f);
                 camGo.transform.localRotation = Quaternion.identity;
                 var cam = camGo.AddComponent<Camera>();
                 cam.nearClipPlane = 0.1f;
+                cam.depth = 10;
+                camGo.tag = "MainCamera";
                 camGo.AddComponent<AudioListener>();
+                var urpCameraType = System.Type.GetType(
+                    "UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
+                if (urpCameraType != null && camGo.GetComponent(urpCameraType) == null)
+                {
+                    camGo.AddComponent(urpCameraType);
+                }
                 camTf = camGo.transform;
             }
 
@@ -143,11 +151,11 @@ namespace MultiplayerGame.Editor
                 systems = new GameObject("GameplaySystems");
             }
 
-            var netObj = systems.GetComponent<NetworkObject>() ?? systems.AddComponent<NetworkObject>();
-            systems.GetComponent<SessionManager>() ?? systems.AddComponent<SessionManager>();
-            systems.GetComponent<GameplayMatchController>() ?? systems.AddComponent<GameplayMatchController>();
-            var waveSpawner = systems.GetComponent<WaveSpawner>() ?? systems.AddComponent<WaveSpawner>();
-            systems.GetComponent<GameplayHUD>() ?? systems.AddComponent<GameplayHUD>();
+            GetOrAdd<NetworkObject>(systems);
+            GetOrAdd<SessionManager>(systems);
+            GetOrAdd<GameplayMatchController>(systems);
+            var waveSpawner = GetOrAdd<WaveSpawner>(systems);
+            GetOrAdd<GameplayHUD>(systems);
 
             var waveSo = new SerializedObject(waveSpawner);
             waveSo.FindProperty("enemyPrefab").objectReferenceValue = enemyPrefab;
@@ -159,7 +167,7 @@ namespace MultiplayerGame.Editor
                 registryRoot = new GameObject("SpawnPoints");
             }
 
-            var registry = registryRoot.GetComponent<TowerSpawnRegistry>() ?? registryRoot.AddComponent<TowerSpawnRegistry>();
+            var registry = GetOrAdd<TowerSpawnRegistry>(registryRoot);
 
             Transform playerParent = registryRoot.transform.Find("PlayerSpawns");
             if (playerParent == null)
@@ -206,10 +214,10 @@ namespace MultiplayerGame.Editor
             regSo.FindProperty("enemyMoveTarget").objectReferenceValue = target;
             regSo.ApplyModifiedPropertiesWithoutUndo();
 
-            var nm = Object.FindFirstObjectByType<NetworkManager>();
+            var nm = Object.FindAnyObjectByType<NetworkManager>();
             if (nm != null)
             {
-                nm.GetComponent<NetworkBootstrap>() ?? nm.gameObject.AddComponent<NetworkBootstrap>();
+                GetOrAdd<NetworkBootstrap>(nm.gameObject);
             }
 
             var scenePlayer = GameObject.Find("Player");
@@ -250,6 +258,12 @@ namespace MultiplayerGame.Editor
                     go.transform.rotation = Quaternion.LookRotation((center - go.transform.position).normalized, Vector3.up);
                 }
             }
+        }
+
+        private static T GetOrAdd<T>(GameObject go) where T : Component
+        {
+            T component = go.GetComponent<T>();
+            return component != null ? component : go.AddComponent<T>();
         }
 
         private static void EnsureLayer(string layerName)

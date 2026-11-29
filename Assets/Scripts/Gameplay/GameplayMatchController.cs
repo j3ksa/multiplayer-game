@@ -22,6 +22,7 @@ namespace MultiplayerGame.Gameplay
 
         private SessionManager sessionManager;
         private bool gameplayStartedLocally;
+        private bool hostGameplayStarted;
 
         private void Awake()
         {
@@ -30,20 +31,23 @@ namespace MultiplayerGame.Gameplay
             {
                 waveSpawner = GetComponent<WaveSpawner>();
             }
+
+            if (sessionManager != null)
+            {
+                sessionManager.OnMatchStarted += HandleMatchStarted;
+                sessionManager.OnGameplayBegan += HandleGameplayBegan;
+            }
         }
 
         public override void OnNetworkSpawn()
         {
-            sessionManager.OnMatchStarted += HandleMatchStarted;
-            sessionManager.OnGameplayBegan += HandleGameplayBegan;
-
-            if (sessionManager.IsMatchStarted)
+            if (sessionManager != null && sessionManager.IsMatchStarted)
             {
                 HandleGameplayBegan();
             }
         }
 
-        public override void OnNetworkDespawn()
+        private void OnDestroy()
         {
             if (sessionManager != null)
             {
@@ -54,19 +58,13 @@ namespace MultiplayerGame.Gameplay
 
         private void HandleMatchStarted()
         {
-            if (IsServer)
-            {
-                PlayerSpawnService.Reset();
-                PlayerSpawnService.SpawnAllConnectedPlayers();
-                if (waveSpawner != null)
-                {
-                    waveSpawner.StartMatchWaves();
-                }
-            }
+            StartHostGameplay();
         }
 
         private void HandleGameplayBegan()
         {
+            StartHostGameplay();
+
             if (gameplayStartedLocally)
             {
                 return;
@@ -84,6 +82,26 @@ namespace MultiplayerGame.Gameplay
                         disableOnMatchStart[i].SetActive(false);
                     }
                 }
+            }
+        }
+
+        private void StartHostGameplay()
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || hostGameplayStarted)
+            {
+                return;
+            }
+
+            hostGameplayStarted = true;
+            PlayerSpawnService.Reset();
+            PlayerSpawnService.SpawnAllConnectedPlayers();
+            if (waveSpawner != null)
+            {
+                waveSpawner.StartMatchWaves();
+            }
+            else
+            {
+                Debug.LogError("[GameplayMatchController] WaveSpawner is not assigned.");
             }
         }
 

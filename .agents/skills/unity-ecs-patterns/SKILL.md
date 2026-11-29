@@ -5,6 +5,8 @@ description: Master Unity ECS (Entity Component System) with DOTS, Jobs, and Bur
 
 # Unity ECS Patterns
 
+> **Repository note:** Current gameplay MVP uses **MonoBehaviour + NGO**, not DOTS. Use this skill for future performance work (large enemy counts, simulation jobs), not as the default pattern for lobby, waves, or FPS scripts today. See `gameplay-mvp-runtime`.
+
 Production patterns for Unity's Data-Oriented Technology Stack (DOTS) including Entity Component System, Job System, and Burst Compiler.
 
 ## When to Use This Skill

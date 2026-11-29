@@ -7,15 +7,22 @@ namespace MultiplayerGame.Gameplay
     public class TowerTopPlayerMotor : NetworkBehaviour
     {
         [SerializeField] private float moveSpeed = 4f;
-        [SerializeField] private float maxWalkRadius = 4f;
+        [SerializeField] private float maxWalkRadius = 12f;
+        [SerializeField] private float gravity = -20f;
 
         private CharacterController characterController;
         private Vector3 spawnAnchor;
         private bool hasAnchor;
+        private float verticalVelocity;
 
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
+            if (characterController != null)
+            {
+                characterController.center = new Vector3(0f, 1f, 0f);
+                characterController.height = 2f;
+            }
         }
 
         public void SetSpawnAnchor(Vector3 worldPosition)
@@ -35,35 +42,56 @@ namespace MultiplayerGame.Gameplay
 
         private void Update()
         {
-            if (!IsOwner)
+            if (!IsSpawned || (!IsOwner && !IsLocalPlayer))
             {
                 return;
             }
 
-            float h = Input.GetAxisRaw("Horizontal");
-            float v = Input.GetAxisRaw("Vertical");
-            Vector3 move = transform.right * h + transform.forward * v;
+            if (characterController == null)
+            {
+                characterController = GetComponent<CharacterController>();
+            }
+
+            if (characterController == null || !characterController.enabled)
+            {
+                return;
+            }
+
+            Vector2 axes = GameplayInput.MoveAxes;
+            Vector3 move = transform.right * axes.x + transform.forward * axes.y;
             if (move.sqrMagnitude > 1f)
             {
                 move.Normalize();
             }
 
-            characterController.Move(move * moveSpeed * Time.deltaTime);
-
-            if (hasAnchor)
+            if (characterController.isGrounded && verticalVelocity < 0f)
             {
-                Vector3 pos = transform.position;
-                Vector3 flat = pos - spawnAnchor;
-                flat.y = 0f;
-                if (flat.magnitude > maxWalkRadius)
-                {
-                    flat = flat.normalized * maxWalkRadius;
-                    Vector3 clamped = spawnAnchor + flat;
-                    clamped.y = pos.y;
-                    characterController.enabled = false;
-                    transform.position = clamped;
-                    characterController.enabled = true;
-                }
+                verticalVelocity = -0.5f;
+            }
+            else
+            {
+                verticalVelocity += gravity * Time.deltaTime;
+            }
+
+            Vector3 motion = (move * moveSpeed) + (Vector3.up * verticalVelocity);
+            characterController.Move(motion * Time.deltaTime);
+
+            if (!hasAnchor)
+            {
+                return;
+            }
+
+            Vector3 pos = transform.position;
+            Vector3 flat = pos - spawnAnchor;
+            flat.y = 0f;
+            if (flat.magnitude > maxWalkRadius)
+            {
+                flat = flat.normalized * maxWalkRadius;
+                Vector3 clamped = spawnAnchor + flat;
+                clamped.y = pos.y;
+                characterController.enabled = false;
+                transform.position = clamped;
+                characterController.enabled = true;
             }
         }
     }

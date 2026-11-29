@@ -47,19 +47,30 @@ namespace MultiplayerGame.Gameplay
 
         private void Update()
         {
-            if (!IsOwner)
+            if (!IsOwner && !IsLocalPlayer)
             {
                 return;
             }
 
-            float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
-            float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+            if (cameraHolder == null)
+            {
+                var cam = GetComponentInChildren<Camera>(true);
+                if (cam != null)
+                {
+                    cameraHolder = cam.transform;
+                }
+            }
 
-            transform.Rotate(Vector3.up, mouseX);
+            Vector2 look = GameplayInput.LookDelta;
+            transform.Rotate(Vector3.up, look.x * mouseSensitivity);
 
-            localPitch -= mouseY;
+            localPitch -= look.y * mouseSensitivity;
             localPitch = Mathf.Clamp(localPitch, minPitch, maxPitch);
-            syncedPitch.Value = localPitch;
+            if (IsOwner)
+            {
+                syncedPitch.Value = localPitch;
+            }
+
             ApplyPitch(localPitch);
         }
 

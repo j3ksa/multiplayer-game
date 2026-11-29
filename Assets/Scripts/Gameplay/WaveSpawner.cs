@@ -39,7 +39,7 @@ namespace MultiplayerGame.Gameplay
 
         public void ConfigureEnemyPrefab(NetworkObject prefab)
         {
-            if (prefab != null && enemyPrefab == null)
+            if (prefab != null)
             {
                 enemyPrefab = prefab;
             }
@@ -62,12 +62,12 @@ namespace MultiplayerGame.Gameplay
 
         public void StartMatchWaves()
         {
-            if (!IsServer || wavesStarted)
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || wavesStarted)
             {
                 return;
             }
 
-            if (enemyPrefab == null)
+            if (!TryResolveEnemyPrefab())
             {
                 Debug.LogError("[WaveSpawner] Enemy prefab is not assigned.");
                 return;
@@ -137,6 +137,50 @@ namespace MultiplayerGame.Gameplay
             Debug.Log("[WaveSpawner] All waves completed.");
         }
 
+        private bool TryResolveEnemyPrefab()
+        {
+            if (enemyPrefab != null)
+            {
+                return true;
+            }
+
+            if (NetworkManager.Singleton == null)
+            {
+                return false;
+            }
+
+            var prefabLists = NetworkManager.Singleton.NetworkConfig.Prefabs.NetworkPrefabsLists;
+            if (prefabLists == null)
+            {
+                return false;
+            }
+
+            for (int listIndex = 0; listIndex < prefabLists.Count; listIndex++)
+            {
+                var list = prefabLists[listIndex];
+                if (list == null)
+                {
+                    continue;
+                }
+
+                foreach (var networkPrefab in list.PrefabList)
+                {
+                    if (networkPrefab.Prefab == null || networkPrefab.Prefab.name != "Enemy")
+                    {
+                        continue;
+                    }
+
+                    enemyPrefab = networkPrefab.Prefab.GetComponent<NetworkObject>();
+                    if (enemyPrefab != null)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private void SpawnEnemy(TowerSpawnRegistry registry, int spawnIndex)
         {
             Transform spawnPoint = registry.GetEnemySpawnPoint(spawnIndex);
@@ -146,7 +190,7 @@ namespace MultiplayerGame.Gameplay
 
         private int CountAliveEnemies()
         {
-            var enemies = FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
+            var enemies = FindObjectsByType<EnemyHealth>();
             int count = 0;
             for (int i = 0; i < enemies.Length; i++)
             {

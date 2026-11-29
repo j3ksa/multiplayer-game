@@ -5,68 +5,74 @@ description: "Use when: you need the recommended Unity multiplayer stack, author
 
 # Network Architecture
 
-## Recommended Stack
+## Stack
 
-- Unity Netcode for GameObjects (NGO) `2.13.3`.
-- Unity Transport (UTP) `2.7.4`.
-- Unity Relay `1.1.1` and Unity Authentication `3.3.4` (for cross-network WAN play without router port forwarding).
-- Host-client session topology.
+| Package | Version (approx) |
+|---------|------------------|
+| NGO | 2.13.3 |
+| UTP | 2.7.4 |
+| Relay | 1.1.1 |
+| Authentication | 3.3.4 |
+| URP | 17.4.0 |
+| Input System | 1.19.0 |
 
-## Critical NGO Component Hierarchy Rule
+Topology: **host-client**; host authoritative for match/waves/combat resolution.
 
-In Netcode for GameObjects (NGO), **`NetworkManager` is strictly prohibited from having any `NetworkBehaviour` component attached to its root GameObject or any of its children**.
+## Critical NGO Hierarchy Rule
 
-- `[NetworkManager]` GameObject must ONLY contain:
-  - `NetworkManager`
-  - `UnityTransport`
-  - Standard `MonoBehaviour` utility components (such as `ConnectionHUD`).
-- Any networked gameplay script inheriting from `NetworkBehaviour` (such as `SessionManager` or player controllers) must be placed on its own separate GameObject that contains a `NetworkObject` component.
+`NetworkManager` GameObject (and children) must **not** carry gameplay `NetworkBehaviour` types.
 
-## Cross-Network Connectivity (WAN & Wi-Fi)
+Allowed on `NetworkManager` root/children:
 
-To allow players on different Wi-Fi networks (different NATs/firewalls) to connect without manual router port forwarding:
+- `NetworkManager`, `UnityTransport`
+- `NetworkBootstrap`, `GameplayRuntimeBootstrap`, `ConnectionHUD` (`MonoBehaviour` only)
 
-1. **Unity Relay (Primary)**:
-   - Host requests an allocation from Unity Relay via `RelayService.Instance.CreateAllocationAsync()`.
-   - Host retrieves a 6-character Join Code via `GetJoinCodeAsync()`.
-   - Host configures `UnityTransport` using `transport.SetHostRelayData(...)`.
-   - Client joins using `RelayService.Instance.JoinAllocationAsync(joinCode)` and `transport.SetClientRelayData(...)`.
-   - Relay proxies the UDP traffic securely over the internet.
-2. **Direct IP (Fallback)**:
-   - Supports LAN, VPN (e.g. Tailscale / ZeroTier), or manual router port forwarding on port `7777`.
+Networked managers live on **`GameplaySystems`** (or similar) with its own `NetworkObject`:
+
+- `SessionManager`, `GameplayMatchController`, `WaveSpawner`, networked UI helpers
+
+## Connection approval and player spawn
+
+MVP defers player objects until match start:
+
+- `ConnectionApproval = true`
+- `CreatePlayerObject = false`
+- Client-side auto spawn disabled in project network config
+
+`PrepareSessionConnection` in `NetworkBootstrap` configures approval; `ConnectionHUD` invokes it **without** replacing Relay `UnityTransport` settings.
+
+Host match start: `PlayerSpawnService.SpawnAsPlayerObject` per connected client at registry points.
+
+## Relay vs Direct
+
+- **Relay:** `ConnectionHUD` configures transport; share join code.
+- **Direct:** IP:7777; same approval path via `PrepareSessionConnection`.
 
 ## Authority Model
 
-The host should remain authoritative for gameplay-critical shared state.
+| Domain | Owner |
+|--------|--------|
+| Lobby / ready / match start | Host |
+| Wave spawns | Host |
+| Enemy movement targets | Host (simulated; replicate position) |
+| Hitscan damage | Host validates RPC raycast |
+| Local camera / input / tracers (cosmetic) | Owning client |
+| Tower placement (future) | Host validates |
+| Score / results (future) | Host |
 
-Host authority includes:
+## Sync patterns in use
 
-- Lobby membership and ready state.
-- Match start.
-- Enemy wave spawning and progression.
-- Enemy and player health resolution.
-- Tower placement validation.
-- Shared objectives.
-- Score and end-of-round summary.
+- **Player motor/look:** local prediction on owner; not fullNetworkTransform MVP.
+- **Enemies:** `NetworkVariable` position + yaw; **NetworkTransform disabled** on enemy prefab (avoid fighting server moves).
+- **Shots:** `ServerRpc` from owner; health on `NetworkVariable`.
 
-Clients should control local input and presentation, but the host should confirm accepted match
-state.
+## Protocol guidance
 
-## Protocol Guidance
+- Unreliable or client-side for transient presentation.
+- Reliable RPCs / variables for damage, spawn, match phase changes.
 
-Unity Transport uses UDP-style networking suitable for real-time gameplay.
+## Open decisions
 
-- Use unreliable updates for transient state such as movement snapshots and look rotation.
-- Use reliable delivery for critical events such as ready toggles, scene transitions, tower
-  placement, score updates, damage confirmation, and end-of-match results.
-
-## Why This Direction
-
-This stack fits a student Unity project because it minimizes infrastructure overhead while still
-supporting real-time multiplayer design over both LAN and the public internet.
-
-## Open Decisions
-
-- Match discovery / lobby listing backend (Lobby service vs. Join Code sharing).
-- Final player count per session.
-- Whether the project will stay host-only or later add dedicated-server support.
+- Lobby service vs join-code only (server list UX exists; backend TBD)
+- Max players per session
+- Dedicated server vs host-only long-term
