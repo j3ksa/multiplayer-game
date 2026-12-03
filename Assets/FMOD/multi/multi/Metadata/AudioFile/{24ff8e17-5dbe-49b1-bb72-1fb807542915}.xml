@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{24ff8e17-5dbe-49b1-bb72-1fb807542915}">
+		<property name="assetPath">
+			<value>u_2c8g87fmmx-bow-sound-596323.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>3.1085714285714285</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{13718036-8b1b-429f-8a2e-cbf481b586da}</destination>
+		</relationship>
+	</object>
+</objects>

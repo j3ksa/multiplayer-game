@@ -1,5 +1,7 @@
 using System;
 using System.Text;
+using FMOD.Studio;
+using FMODUnity;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -17,6 +19,11 @@ namespace MultiplayerGame.Networking
 
         [Header("Scene Configuration")]
         [SerializeField] private string gameplaySceneName = "SampleScene";
+
+        [Header("Music (FMOD)")]
+        [SerializeField] private EventReference serverMusic;
+        [Tooltip("Odznaczone: gra od razu po dołączeniu do serwera. Zaznaczone: dopiero po kliknięciu Start przez hosta.")]
+        [SerializeField] private bool waitForMatchStart = false;
 
         // Host-authoritative synchronized lobby name
         private readonly NetworkVariable<FixedString64Bytes> lobbyName = new NetworkVariable<FixedString64Bytes>(
@@ -41,6 +48,8 @@ namespace MultiplayerGame.Networking
 
         [Header("Match Start")]
         [SerializeField] private bool loadSceneOnMatchStart;
+
+        private EventInstance musicInstance;
 
         private void Awake()
         {
@@ -73,18 +82,55 @@ namespace MultiplayerGame.Networking
                 string localName = PlayerPrefs.GetString("Multiplayer_PlayerName", $"Player_{NetworkManager.Singleton.LocalClientId}");
                 SetPlayerNameRpc(localName);
             }
+
+            if (!waitForMatchStart)
+            {
+                StartServerMusic();
+            }
         }
 
         public override void OnNetworkDespawn()
         {
             players.OnListChanged -= HandlePlayersListChanged;
             IsMatchStarted = false;
+            StopServerMusic(false);
 
             if (IsServer && NetworkManager.Singleton != null)
             {
                 NetworkManager.Singleton.OnClientConnectedCallback -= HandleServerClientConnected;
                 NetworkManager.Singleton.OnClientDisconnectCallback -= HandleServerClientDisconnected;
             }
+        }
+
+        public override void OnDestroy()
+        {
+            StopServerMusic(true);
+            base.OnDestroy();
+        }
+
+        private void StartServerMusic()
+        {
+            if (serverMusic.IsNull || musicInstance.isValid())
+            {
+                return;
+            }
+
+            musicInstance = RuntimeManager.CreateInstance(serverMusic);
+            musicInstance.start();
+        }
+
+        private void StopServerMusic(bool immediate)
+        {
+            if (!musicInstance.isValid())
+            {
+                return;
+            }
+
+            musicInstance.stop(immediate
+                ? FMOD.Studio.STOP_MODE.IMMEDIATE
+                : FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+            musicInstance.release();
+            musicInstance.clearHandle();
         }
 
         public void SetLobbyName(string name)
@@ -278,6 +324,11 @@ namespace MultiplayerGame.Networking
             IsMatchStarted = true;
             Debug.Log("[SessionManager] Gameplay began (in-scene).");
             OnGameplayBegan?.Invoke();
+
+            if (waitForMatchStart)
+            {
+                StartServerMusic();
+            }
 
             if (!IsServer)
             {

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{b248fd14-a795-475c-bba1-3a979426517d}">
+		<property name="assetPath">
+			<value>VOXScrm_Wilhelm scream (ID 0477)_BigSoundBank.com.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>1.1168480725623582</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{13718036-8b1b-429f-8a2e-cbf481b586da}</destination>
+		</relationship>
+	</object>
+</objects>

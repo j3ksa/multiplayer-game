@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{3594b0ae-7313-4d30-b092-f0f5cfa42dad}">
+		<property name="assetPath">
+			<value>universfield-punch-02-123106.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>1.0971428571428572</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{13718036-8b1b-429f-8a2e-cbf481b586da}</destination>
+		</relationship>
+	</object>
+</objects>

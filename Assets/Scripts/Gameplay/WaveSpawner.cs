@@ -1,4 +1,5 @@
 using System.Collections;
+using FMODUnity;
 using MultiplayerGame.Networking;
 using Unity.Netcode;
 using UnityEngine;
@@ -18,6 +19,9 @@ namespace MultiplayerGame.Gameplay
         [SerializeField] private float delayBetweenWaves = 5f;
         [SerializeField] private float minionBaseMoveSpeed = 3.5f;
         [SerializeField] private float minionMoveSpeedPerWave = 0.45f;
+
+        [Header("Dźwięki FMOD")]
+        [SerializeField] private EventReference waveStartSound;
 
         private readonly NetworkVariable<int> currentWaveIndex = new NetworkVariable<int>(
             -1,
@@ -56,7 +60,10 @@ namespace MultiplayerGame.Gameplay
 
         private void HandleWaveIndexChanged(int previous, int current)
         {
-            // Reserved for UI hooks
+            if (current >= 0 && !waveStartSound.IsNull)
+            {
+                RuntimeManager.PlayOneShot(waveStartSound);
+            }
         }
 
         public int GetEnemiesPerTeamForWave(int waveIndex)
