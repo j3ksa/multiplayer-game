@@ -2268,6 +2268,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.WaveSpawner
   ShowTopMostFoldoutHeaderGroup: 1
   enemyPrefab: {fileID: 4100010006, guid: 8bb9cd82e5f3041a0c6d7e8f9a0b1c2d, type: 3}
+  enemyTypes:
+  - enemyName: Enemy_Pawn
+    prefab: {fileID: 3899725951270594130, guid: 803b94f959ab19742be8d12c9e694c81, type: 3}
+    minWave: 0
+    spawnWeight: 5
+  - enemyName: Enemy_Horse
+    prefab: {fileID: 1770016767456631149, guid: df3c82ee9c76a1a4683798d490a4d114, type: 3}
+    minWave: 1
+    spawnWeight: 3
+  - enemyName: Enemy_Goniec
+    prefab: {fileID: 7547318431701100322, guid: 3aa1a0853a1104445955039fe356576c, type: 3}
+    minWave: 2
+    spawnWeight: 2.5
+  - enemyName: Enemy_Tower
+    prefab: {fileID: 1300659474024879942, guid: 841e191dc18e2af4785d35228f2272d9, type: 3}
+    minWave: 3
+    spawnWeight: 1.8
+  - enemyName: Enemy_Hetman
+    prefab: {fileID: 6469865552613804981, guid: 8754383bde3d6ee448882c234acd0129, type: 3}
+    minWave: 5
+    spawnWeight: 1.2
+  - enemyName: Enemy_King
+    prefab: {fileID: 2624483640638895354, guid: 8997eeedc0dae454f8394b45feeda7f8, type: 3}
+    minWave: 6
+    spawnWeight: 0.8
   totalWaves: 8
   baseEnemiesPerTeam: 4
   extraEnemiesPerWave: 2
@@ -2309,7 +2334,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.CastleHealthManager
   ShowTopMostFoldoutHeaderGroup: 1
-  maxCastleHealth: 100
+  maxCastleHealth: 250
   damagePerMinionReach: 10
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

@@ -27,6 +27,35 @@ namespace MultiplayerGame.Gameplay
         [SerializeField] private float minChargeToShoot = 0.1f;
         [SerializeField] private float fireCooldown = 0.25f;
 
+        [Header("Ulepszenia łuku (klawisz E)")]
+        [SerializeField] private int maxBowLevel = 5;
+        [SerializeField] private int baseUpgradeCost = 45;
+        [SerializeField] private int upgradeCostPerLevel = 40;
+        [SerializeField] private int minDamagePerLevel = 1;
+        [SerializeField] private int maxDamagePerLevel = 4;
+
+        private readonly NetworkVariable<int> coins = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> bowLevel = new NetworkVariable<int>(
+            1,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public int Coins => coins.Value;
+        public int BowLevel => Mathf.Max(1, bowLevel.Value);
+        public int MaxBowLevel => Mathf.Max(1, maxBowLevel);
+        public bool IsMaxBowLevel => BowLevel >= MaxBowLevel;
+        public int NextUpgradeCost => baseUpgradeCost + (BowLevel - 1) * upgradeCostPerLevel;
+        public bool CanAffordUpgrade => !IsMaxBowLevel && Coins >= NextUpgradeCost;
+        public int CurrentMinDamage => minDamage + (BowLevel - 1) * minDamagePerLevel;
+        public int CurrentMaxDamage => maxDamage + (BowLevel - 1) * maxDamagePerLevel;
+        public float CurrentDrawDuration => Mathf.Max(0.55f, drawDuration * Mathf.Pow(0.95f, BowLevel - 1));
+        public float CurrentMinArrowSpeed => minArrowSpeed * (1f + (BowLevel - 1) * 0.03f);
+        public float CurrentMaxArrowSpeed => maxArrowSpeed * (1f + (BowLevel - 1) * 0.03f);
+
         [Header("Dźwięki FMOD")]
         [SerializeField] private EventReference bowDrawSound;
         [SerializeField] private EventReference bowReleaseSound;
@@ -87,11 +116,35 @@ namespace MultiplayerGame.Gameplay
             base.OnDestroy();
         }
 
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer)
+            {
+                coins.Value = 0;
+                bowLevel.Value = 1;
+            }
+        }
+
+        public void AddCoinsServer(int amount)
+        {
+            if (!IsServer || amount <= 0)
+            {
+                return;
+            }
+
+            coins.Value += amount;
+        }
+
         private void Update()
         {
             if (!IsSpawned || (!IsOwner && !IsLocalPlayer))
             {
                 return;
+            }
+
+            if (GameplayInput.UpgradePressed && CanAffordUpgrade)
+            {
+                TryUpgradeBowServerRpc();
             }
 
             bool fireHeld = GameplayInput.FireHeld;
@@ -101,10 +154,12 @@ namespace MultiplayerGame.Gameplay
                 StartDrawing();
             }
 
+            float effectiveDrawDuration = Mathf.Max(0.01f, CurrentDrawDuration);
+
             if (isDrawing && fireHeld)
             {
                 drawTimer += Time.deltaTime;
-                float charge = Mathf.Clamp01(drawTimer / Mathf.Max(0.01f, drawDuration));
+                float charge = Mathf.Clamp01(drawTimer / effectiveDrawDuration);
 
                 if (bowAnimator != null && !string.IsNullOrEmpty(drawStateName))
                 {
@@ -115,7 +170,7 @@ namespace MultiplayerGame.Gameplay
 
             if (isDrawing && !fireHeld)
             {
-                float charge = Mathf.Clamp01(drawTimer / Mathf.Max(0.01f, drawDuration));
+                float charge = Mathf.Clamp01(drawTimer / effectiveDrawDuration);
                 ReleaseShot(charge);
             }
 
@@ -212,8 +267,8 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
-            float speed = Mathf.Lerp(minArrowSpeed, maxArrowSpeed, charge);
-            int damage = Mathf.RoundToInt(Mathf.Lerp(minDamage, maxDamage, charge));
+            float speed = Mathf.Lerp(CurrentMinArrowSpeed, CurrentMaxArrowSpeed, charge);
+            int damage = Mathf.RoundToInt(Mathf.Lerp(CurrentMinDamage, CurrentMaxDamage, charge));
             Vector3 velocity = launchDirection * speed;
 
             PlayReleaseSound(spawnPos);
@@ -402,11 +457,30 @@ namespace MultiplayerGame.Gameplay
         }
 
         [Rpc(SendTo.Server)]
+        private void TryUpgradeBowServerRpc()
+        {
+            if (IsMaxBowLevel)
+            {
+                return;
+            }
+
+            int cost = NextUpgradeCost;
+            if (coins.Value < cost)
+            {
+                return;
+            }
+
+            coins.Value -= cost;
+            bowLevel.Value += 1;
+        }
+
+        [Rpc(SendTo.Server)]
         private void ShootArrowServerRpc(Vector3 spawnPos, Vector3 initialVelocity, int damage, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
-            SpawnArrowInstance(spawnPos, initialVelocity, damage, senderId);
-            SpawnArrowVisualClientRpc(spawnPos, initialVelocity, damage, senderId);
+            int clampedDamage = Mathf.Clamp(damage, CurrentMinDamage, CurrentMaxDamage);
+            SpawnArrowInstance(spawnPos, initialVelocity, clampedDamage, senderId);
+            SpawnArrowVisualClientRpc(spawnPos, initialVelocity, clampedDamage, senderId);
         }
 
         [Rpc(SendTo.NotServer)]

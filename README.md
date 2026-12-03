@@ -1,75 +1,73 @@
-# Multiplayer Game
+# Multiplayer Tower Defense (Unity 6)
 
-## Overview
+## Opis projektu
 
-Unity 6 PC multiplayer tower defense with FPS on the tower roof. Host or join, ready in the lobby, then defend from an elevated position while enemies march from the enemy castle toward yours.
+Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 6 (`6000.4.2f1`)**. Dwóch graczy łączy się w lobby (niebieski i czerwony zamek), zajmuje pozycje na dachach swoich wież i broni własnej twierdzy przed falami figur szachowych nadciągających z przeciwnego zamku. Za pokonywanie przeciwników gracze zdobywają monety, które mogą przeznaczyć na ulepszanie łuku podczas meczu.
 
-Planned modes (long-term):
+### Stos technologiczny
+- **Silnik:** Unity 6 (`6000.4.2f1`)
+- **Renderowanie i wejście:** Universal Render Pipeline (`17.4.0`), Input System (`1.19.0`)
+- **Sieć:** Netcode for GameObjects (`2.13.3`), Unity Transport (`2.7.4`), Unity Relay & Authentication, LAN Discovery
+- **Audio:** FMOD Studio
 
-- PvE survival competition
-- PvP attack and defend
-- Co-op defense
+---
 
-**Current MVP:** single-scene loop in `SampleScene` — lobby start → tower-top move/look/shoot → host-driven waves.
+## Instrukcja uruchomienia
 
-## Current Status
+### 1. Uruchomienie w Unity Editorze
+1. Otwórz projekt w **Unity `6000.4.2f1`**.
+2. Załaduj scenę `Assets/Scenes/SampleScene.unity`.
+3. Upewnij się, że w **Edit → Project Settings → Player → Active Input Handling** ustawiona jest opcja **Both**.
+4. Naciśnij **Play**, aby uruchomić ekran łączenia (Connection HUD).
+5. Jeden gracz zakłada pokój (**Host**), drugi dołącza (**Client**), obaj potwierdzają gotowość w lobby, po czym host rozpoczyna mecz (**Start Match**).
 
-- **Engine:** Unity 6 (`6000.4.2f1`)
-- **Rendering / input:** URP `17.4.0`, Input System `1.19.0` (use **Both** in Player Settings)
-- **Networking:** NGO `2.13.3`, UTP `2.7.4`, Unity Relay & Authentication (WAN join codes)
-- **Playable flow:** Connection HUD → lobby ready → host start → spawn on tower → waves from `Castle 1 (1)` → shoot enemies
-- **Docs for contributors:** `AGENTS.md`, `.agents/skills/`, postmortem at [`.agents/postmortems/lobby-to-gameplay-mvp.md`](.agents/postmortems/lobby-to-gameplay-mvp.md)
+### 2. Tryby połączenia multiplayer
+- **Unity Relay (gra przez internet bez przekierowania portów):**
+  1. W **Edit → Project Settings → Services** podepnij projekt Unity ID.
+  2. Host wybiera **Host New Match (Generate Code)** i przekazuje wygenerowany kod drugiemu graczowi.
+  3. Klient wpisuje kod i klika **Join Match with Code**.
+- **Direct IP / LAN (sieć lokalna lub VPN):**
+  - Host nasłuchuje na porcie `7777`; klient łączy się bezpośrednio podając adres IP hosta lub korzysta z wykrywania w sieci lokalnej (LAN).
 
-### Main scripts
+### 3. Budowanie wersji PC (Windows Standalone)
+1. W górnym menu Unity wybierz **Tools → Multiplayer → Build Windows Standalone (.exe)**.
+2. Gotowy build zostanie zapisany w katalogu `Builds/`.
+3. Do testów lokalnych na jednym komputerze można uruchomić jednocześnie edytor Unity (jako Host) oraz zbudowany plik `.exe` (jako Client).
 
-| Area | Paths |
-|------|--------|
-| Connect / Relay | `Assets/Scripts/UI/ConnectionHUD.cs`, `Networking/NetworkBootstrap.cs` |
-| Lobby / match | `Networking/SessionManager.cs`, `UI/LobbyUI.cs`, `Gameplay/GameplayMatchController.cs` |
-| Player / combat | `Gameplay/PlayerSpawnService.cs`, prefabs under `Assets/Prefabs/` |
-| Waves / enemies | `Gameplay/WaveSpawner.cs`, `EnemyMovement.cs`, `EnemyHealth.cs` |
-| Scene bootstrap | `Gameplay/GameplayRuntimeBootstrap.cs`, `EnvironmentRuntimeSetup.cs` |
+### Sterowanie w grze
+| Klawisz / Akcja | Działanie |
+|---|---|
+| `W` `A` `S` `D` / Strzałki | Poruszanie się po dachu wieży |
+| Ruch myszą | Rozglądanie się i celowanie |
+| `LPM` (przytrzymanie i puszczenie) | Naciąg cięciwy i wystrzelenie strzały |
+| `E` | Ulepszenie łuku za zdobyte monety |
 
-### Still open (see implementation roadmap)
+---
 
-- End-of-match and return to lobby
-- Castle / tower objective when enemies reach the goal
-- Tower placement and scoring polish
-- Optional dedicated gameplay scene load
+## Informacja o użytych assetach
 
-## How to Run & Test
+Wszystkie zasoby graficzne, modele 3D, animacje, elementy interfejsu oraz oprawa dźwiękowa wykorzystane w projekcie są **autorskimi assetami stworzonymi przez członków zespołu**. W projekcie nie użyto zewnętrznych paczek assetów ani gotowych modeli ze sklepu Unity Asset Store.
 
-### In the Unity Editor
+---
 
-1. Open in Unity `6000.4.2f1`.
-2. Open `Assets/Scenes/SampleScene.unity`.
-3. Ensure **Edit → Project Settings → Player → Active Input Handling** is **Both**.
-4. Press **Play** — use the Multiplayer Session HUD.
-5. Host → ready all players (multi-instance or build) → **Start match** → rooftop gameplay.
+## Informacja o wykorzystaniu AI
 
-### Unity Relay (different networks)
+Wszystkie elementy projektu — kod źródłowy, systemy rozgrywki i sieci, modele 3D, animacje, interfejs użytkownika oraz udźwiękowienie — zostały opracowane samodzielnie przez zespół, bez wykorzystania narzędzi AI.
 
-1. **Edit → Project Settings → Services** — link a Unity project ID.
-2. Host: **Host New Match (Generate Code)** → share join code.
-3. Client: paste code → **Join Match with Code**.
+---
 
-### Direct IP
+## Wkład pracy członków zespołu
 
-Host on port `7777`; clients connect by LAN/VPN IP.
+- **Jerzy Półtorak** (`Jerzynek`)
+  - Projekt i implementacja interfejsu użytkownika (UI): ekrany łączenia z sesją, lobby gotowości graczy oraz HUD rozgrywki (paski zdrowia zamków, licznik fal i przeciwników, celownik, wyświetlanie monet oraz statusu ulepszeń łuku).
 
-### Build for Windows
+- **Adam Przybylak** (`Admiel`)
+  - Modelowanie łuku, przygotowanie riga oraz animacji naciągu i strzału.
+  - Kompleksowe udźwiękowienie gry w oparciu o FMOD (dźwięki naciągu i wystrzału łuku, efekty trafienia przeciwników, sygnały rozpoczęcia kolejnych fal).
 
-**Tools → Multiplayer → Build Windows Standalone (.exe)** → output in `Builds/`.
+- **Kacper Przerwa** (`KacperX852`)
+  - Wszystkie modele 3D otoczenia i postaci: zamki obu drużyn oraz modele przeciwników (figury szachowe).
+  - Implementacja systemów rozgrywki: system fal i zróżnicowane typy przeciwników (`WaveSpawner`, konfiguracja i generowanie prefabów figur szachowych, paski życia nad przeciwnikami, kolorystyka drużyn, balans wytrzymałości zamków i jednostek), system monet za pokonywanie przeciwników oraz mechanika ulepszania łuku pod klawiszem `E`.
 
-## Troubleshooting
-
-See `.agents/postmortems/lobby-to-gameplay-mvp.md` and the `unity-project-setup` / `gameplay-mvp-runtime` skills. Common issues: pink materials (URP conversion), missing scripts on scene lights/camera (re-add URP components), compile errors blocking spawn/waves.
-
-## Ownership
-
-Current repository contributors:
-
-- j3ksa
-- KacperX852
-- Admiel
-- Jerzynek
+- **Łukasz Jęksa** (`j3ksa`)
+  - Architektura i implementacja systemu sieciowego (Netcode for GameObjects): `NetworkBootstrap`, `SessionManager`, obsługa połączeń Unity Relay, Direct IP oraz `LANDiscoveryManager`, synchronizacja sesji, spawnowanie graczy oraz pozostała infrastruktura sieciowa i narzędzia edytorowe projektu.

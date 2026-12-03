@@ -29,10 +29,18 @@ namespace MultiplayerGame.Gameplay
 
         private Vector3 cachedTarget;
 
+        public void ConfigureForWave(int waveIndex, float speedIncreasePerWave)
+        {
+            pendingWaveIndex = Mathf.Max(0, waveIndex);
+            float baseSpeed = baseMoveSpeed > 0f ? baseMoveSpeed : 3.5f;
+            moveSpeed = baseSpeed + pendingWaveIndex * speedIncreasePerWave;
+        }
+
         public void ConfigureForWave(int waveIndex, float speed, float speedIncreasePerWave)
         {
             pendingWaveIndex = Mathf.Max(0, waveIndex);
-            moveSpeed = speed + pendingWaveIndex * speedIncreasePerWave;
+            float effectiveBase = baseMoveSpeed > 0f ? baseMoveSpeed : speed;
+            moveSpeed = effectiveBase + pendingWaveIndex * speedIncreasePerWave;
         }
 
         public override void OnNetworkSpawn()
@@ -106,9 +114,16 @@ namespace MultiplayerGame.Gameplay
                 teamSlot = presentation.TeamSlot;
             }
 
+            int castleDamage = -1;
+            var enemyHealth = GetComponent<EnemyHealth>();
+            if (enemyHealth != null)
+            {
+                castleDamage = enemyHealth.CastleDamage;
+            }
+
             if (CastleHealthManager.Instance != null)
             {
-                CastleHealthManager.Instance.RegisterMinionReachedCastle(teamSlot);
+                CastleHealthManager.Instance.RegisterMinionReachedCastle(teamSlot, castleDamage);
             }
 
             if (NetworkObject != null && NetworkObject.IsSpawned)

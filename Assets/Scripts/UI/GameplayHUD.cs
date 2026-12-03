@@ -41,6 +41,8 @@ namespace MultiplayerGame.UI
             DrawCastleHealthPanel();
             GUILayout.Space(8);
             DrawWavePanel();
+            GUILayout.Space(8);
+            DrawBowEconomyPanel();
 
             GUILayout.EndVertical();
             GUILayout.EndArea();
@@ -103,6 +105,43 @@ namespace MultiplayerGame.UI
             ImGuiUi.LabelBold($"Wave {wave} / {total}");
             GUILayout.Label($"Minions attacking you: {threats}");
             GUILayout.Label($"Spawned per team this wave: {perTeam}");
+        }
+
+        private static void DrawBowEconomyPanel()
+        {
+            PlayerWeapon weapon = ResolveLocalPlayerWeapon();
+            if (weapon == null)
+            {
+                return;
+            }
+
+            Color prevColor = GUI.color;
+            GUI.color = new Color(1f, 0.86f, 0.25f);
+            ImGuiUi.LabelBold($"Coins: {weapon.Coins}");
+            GUI.color = prevColor;
+
+            string levelSuffix = weapon.IsMaxBowLevel ? " (MAX)" : string.Empty;
+            GUILayout.Label($"Bow Lv.{weapon.BowLevel}{levelSuffix} | DMG: {weapon.CurrentMinDamage}-{weapon.CurrentMaxDamage}");
+
+            if (!weapon.IsMaxBowLevel)
+            {
+                GUI.color = weapon.CanAffordUpgrade
+                    ? new Color(0.45f, 1f, 0.45f)
+                    : new Color(0.75f, 0.75f, 0.75f);
+                GUILayout.Label($"[E] Upgrade Bow ({weapon.NextUpgradeCost} coins)");
+                GUI.color = prevColor;
+            }
+        }
+
+        private static PlayerWeapon ResolveLocalPlayerWeapon()
+        {
+            if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClient == null)
+            {
+                return null;
+            }
+
+            NetworkObject playerObj = NetworkManager.Singleton.LocalClient.PlayerObject;
+            return playerObj != null ? playerObj.GetComponent<PlayerWeapon>() : null;
         }
 
         private static int ResolveLocalCastleIndex()

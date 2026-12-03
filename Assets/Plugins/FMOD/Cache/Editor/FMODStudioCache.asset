@@ -15,7 +15,7 @@ MonoBehaviour:
   Path: Assets/FMOD/multi/multi/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639318632554964685
+  lastModified: 639318994349840118
   FileSizes:
   - Name: Desktop
     Value: 3532288
@@ -211,7 +211,7 @@ MonoBehaviour:
   StringsBanks:
   - {fileID: 6809719247037105492}
   cacheVersion: 131861
-  cacheTime: 639318632554987929
+  cacheTime: 639318994349851518
   SerializableEventsDict:
   - key: event:/Bow_Draw
     index: 0
@@ -269,7 +269,7 @@ MonoBehaviour:
   Path: Assets/FMOD/multi/multi/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639318632554987929
+  lastModified: 639318994349851518
   FileSizes:
   - Name: Desktop
     Value: 1022

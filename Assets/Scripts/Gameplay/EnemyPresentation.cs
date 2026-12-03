@@ -15,7 +15,7 @@ namespace MultiplayerGame.Gameplay
             NetworkVariableWritePermission.Server);
 
         private int pendingTeamSlot = -1;
-        private MeshRenderer bodyRenderer;
+        private Renderer[] bodyRenderers;
 
         /// <summary>
         /// Call on the server before <see cref="NetworkObject.Spawn"/> to pick blue (0) or red (1).
@@ -31,8 +31,8 @@ namespace MultiplayerGame.Gameplay
 
         public override void OnNetworkSpawn()
         {
-            bodyRenderer = GetComponent<MeshRenderer>();
-            TeamVisualUtility.EnsureUrpLitRenderer(bodyRenderer);
+            CacheBodyRenderers();
+            EnsureUrpMaterials();
 
             if (IsServer && pendingTeamSlot >= 0)
             {
@@ -53,20 +53,87 @@ namespace MultiplayerGame.Gameplay
             ApplyTeamColor();
         }
 
-        private void ApplyTeamColor()
+        private void CacheBodyRenderers()
         {
-            if (bodyRenderer == null)
+            Renderer[] allRenderers = GetComponentsInChildren<Renderer>(true);
+            int validCount = 0;
+            for (int i = 0; i < allRenderers.Length; i++)
             {
-                bodyRenderer = GetComponent<MeshRenderer>();
+                if (IsBodyRenderer(allRenderers[i]))
+                {
+                    validCount++;
+                }
             }
 
-            if (bodyRenderer == null)
+            bodyRenderers = new Renderer[validCount];
+            int index = 0;
+            for (int i = 0; i < allRenderers.Length; i++)
+            {
+                if (IsBodyRenderer(allRenderers[i]))
+                {
+                    bodyRenderers[index++] = allRenderers[i];
+                }
+            }
+        }
+
+        private static bool IsBodyRenderer(Renderer r)
+        {
+            if (r == null)
+            {
+                return false;
+            }
+
+            Transform current = r.transform;
+            while (current != null)
+            {
+                if (current.name == "HealthBar")
+                {
+                    return false;
+                }
+
+                current = current.parent;
+            }
+
+            return true;
+        }
+
+        private void EnsureUrpMaterials()
+        {
+            if (bodyRenderers == null)
             {
                 return;
             }
 
-            TeamVisualUtility.EnsureUrpLitRenderer(bodyRenderer);
-            TeamVisualUtility.ApplySolidTeamColor(bodyRenderer, NetworkPlayerPresentation.GetTeamColor(teamSlot.Value));
+            for (int i = 0; i < bodyRenderers.Length; i++)
+            {
+                TeamVisualUtility.EnsureUrpLitRenderer(bodyRenderers[i]);
+            }
+        }
+
+        private void ApplyTeamColor()
+        {
+            if (bodyRenderers == null || bodyRenderers.Length == 0)
+            {
+                CacheBodyRenderers();
+            }
+
+            if (bodyRenderers == null || bodyRenderers.Length == 0)
+            {
+                return;
+            }
+
+            Color teamColor = NetworkPlayerPresentation.GetTeamColor(teamSlot.Value);
+            for (int i = 0; i < bodyRenderers.Length; i++)
+            {
+                Renderer renderer = bodyRenderers[i];
+                if (renderer == null)
+                {
+                    continue;
+                }
+
+                TeamVisualUtility.EnsureUrpLitRenderer(renderer);
+                TeamVisualUtility.ApplySolidTeamColor(renderer, teamColor);
+            }
         }
     }
 }

@@ -10,16 +10,16 @@ namespace MultiplayerGame.Gameplay
     {
         public static CastleHealthManager Instance { get; private set; }
 
-        [SerializeField] private int maxCastleHealth = 100;
+        [SerializeField] private int maxCastleHealth = 250;
         [SerializeField] private int damagePerMinionReach = 10;
 
         private readonly NetworkVariable<int> blueCastleHealth = new NetworkVariable<int>(
-            100,
+            250,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
         private readonly NetworkVariable<int> redCastleHealth = new NetworkVariable<int>(
-            100,
+            250,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
@@ -47,7 +47,7 @@ namespace MultiplayerGame.Gameplay
         /// <summary>
         /// Blue minions (slot 0) damage the red castle; red minions (slot 1) damage the blue castle.
         /// </summary>
-        public void RegisterMinionReachedCastle(int minionTeamSlot)
+        public void RegisterMinionReachedCastle(int minionTeamSlot, int damageOverride = -1)
         {
             if (!IsServer)
             {
@@ -55,7 +55,8 @@ namespace MultiplayerGame.Gameplay
             }
 
             int defendedCastleIndex = minionTeamSlot == 0 ? 1 : 0;
-            ApplyDamageToCastle(defendedCastleIndex, damagePerMinionReach);
+            int damage = damageOverride > 0 ? damageOverride : damagePerMinionReach;
+            ApplyDamageToCastle(defendedCastleIndex, damage);
         }
 
         public void ResetForMatch()

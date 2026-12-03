@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using FMODUnity;
 using MultiplayerGame.Networking;
 using Unity.Netcode;
@@ -6,19 +8,28 @@ using UnityEngine;
 
 namespace MultiplayerGame.Gameplay
 {
-    /// <summary>
-    /// Host-authoritative enemy wave spawner with escalating minion counts per wave.
-    /// </summary>
+    [Serializable]
+    public class EnemyWaveEntry
+    {
+        public string enemyName;
+        public NetworkObject prefab;
+        [Tooltip("0-based wave index from which this enemy can spawn (0 = Wave 1).")]
+        public int minWave;
+        [Min(0.1f)]
+        public float spawnWeight = 1f;
+    }
+
     public class WaveSpawner : NetworkBehaviour
     {
         [SerializeField] private NetworkObject enemyPrefab;
+        [SerializeField] private List<EnemyWaveEntry> enemyTypes = new List<EnemyWaveEntry>();
         [SerializeField] private int totalWaves = 8;
         [SerializeField] private int baseEnemiesPerTeam = 2;
         [SerializeField] private int extraEnemiesPerWave = 2;
         [SerializeField] private float spawnInterval = 1.2f;
         [SerializeField] private float delayBetweenWaves = 5f;
         [SerializeField] private float minionBaseMoveSpeed = 3.5f;
-        [SerializeField] private float minionMoveSpeedPerWave = 0.45f;
+        [SerializeField] private float minionMoveSpeedPerWave = 0.25f;
 
         [Header("Dźwięki FMOD")]
         [SerializeField] private EventReference waveStartSound;
@@ -45,6 +56,20 @@ namespace MultiplayerGame.Gameplay
             if (prefab != null)
             {
                 enemyPrefab = prefab;
+            }
+        }
+
+        public void ConfigureEnemyTypes(List<EnemyWaveEntry> entries)
+        {
+            if (entries == null || entries.Count == 0)
+            {
+                return;
+            }
+
+            enemyTypes = new List<EnemyWaveEntry>(entries);
+            if (enemyPrefab == null && enemyTypes[0] != null)
+            {
+                enemyPrefab = enemyTypes[0].prefab;
             }
         }
 
@@ -116,8 +141,9 @@ namespace MultiplayerGame.Gameplay
 
                 while (spawned < enemiesPerTeam)
                 {
-                    SpawnEnemy(registry, teamSlot: 0, localSpawnIndex: spawned);
-                    SpawnEnemy(registry, teamSlot: 1, localSpawnIndex: spawned);
+                    NetworkObject wavePrefab = SelectPrefabForWave(w);
+                    SpawnEnemy(wavePrefab, registry, teamSlot: 0, localSpawnIndex: spawned);
+                    SpawnEnemy(wavePrefab, registry, teamSlot: 1, localSpawnIndex: spawned);
                     spawned++;
                     enemiesAliveInWave.Value = CountAliveEnemies();
                     yield return new WaitForSeconds(spawnInterval);
@@ -141,20 +167,31 @@ namespace MultiplayerGame.Gameplay
 
         private bool TryResolveEnemyPrefab()
         {
-            if (enemyPrefab != null)
+            if (HasAnyConfiguredEnemyType())
             {
                 return true;
             }
 
             if (NetworkManager.Singleton == null)
             {
-                return false;
+                return enemyPrefab != null;
             }
 
             var prefabLists = NetworkManager.Singleton.NetworkConfig.Prefabs.NetworkPrefabsLists;
             if (prefabLists == null)
             {
-                return false;
+                return enemyPrefab != null;
+            }
+
+            TryPopulateChessEnemiesFromNetworkPrefabs(prefabLists);
+            if (HasAnyConfiguredEnemyType())
+            {
+                return true;
+            }
+
+            if (enemyPrefab != null)
+            {
+                return true;
             }
 
             for (int listIndex = 0; listIndex < prefabLists.Count; listIndex++)
@@ -183,10 +220,144 @@ namespace MultiplayerGame.Gameplay
             return false;
         }
 
-        private void SpawnEnemy(TowerSpawnRegistry registry, int teamSlot, int localSpawnIndex)
+        private bool HasAnyConfiguredEnemyType()
         {
+            if (enemyTypes == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < enemyTypes.Count; i++)
+            {
+                if (enemyTypes[i] != null && enemyTypes[i].prefab != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void TryPopulateChessEnemiesFromNetworkPrefabs(IReadOnlyList<NetworkPrefabsList> prefabLists)
+        {
+            var known = new (string prefabName, int minWave, float weight)[]
+            {
+                ("Enemy_Pawn", 0, 5f),
+                ("Enemy_Horse", 1, 3f),
+                ("Enemy_Goniec", 2, 2.5f),
+                ("Enemy_Tower", 3, 1.8f),
+                ("Enemy_Hetman", 5, 1.2f),
+                ("Enemy_King", 6, 0.8f),
+            };
+
+            var found = new List<EnemyWaveEntry>();
+            for (int k = 0; k < known.Length; k++)
+            {
+                NetworkObject netObj = FindRegisteredPrefab(prefabLists, known[k].prefabName);
+                if (netObj != null)
+                {
+                    found.Add(new EnemyWaveEntry
+                    {
+                        enemyName = known[k].prefabName,
+                        prefab = netObj,
+                        minWave = known[k].minWave,
+                        spawnWeight = known[k].weight,
+                    });
+                }
+            }
+
+            if (found.Count > 0)
+            {
+                enemyTypes = found;
+                if (enemyPrefab == null)
+                {
+                    enemyPrefab = found[0].prefab;
+                }
+            }
+        }
+
+        private static NetworkObject FindRegisteredPrefab(IReadOnlyList<NetworkPrefabsList> prefabLists, string prefabName)
+        {
+            for (int listIndex = 0; listIndex < prefabLists.Count; listIndex++)
+            {
+                var list = prefabLists[listIndex];
+                if (list == null)
+                {
+                    continue;
+                }
+
+                foreach (var networkPrefab in list.PrefabList)
+                {
+                    if (networkPrefab.Prefab != null && networkPrefab.Prefab.name == prefabName)
+                    {
+                        var netObj = networkPrefab.Prefab.GetComponent<NetworkObject>();
+                        if (netObj != null)
+                        {
+                            return netObj;
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private NetworkObject SelectPrefabForWave(int waveIndex)
+        {
+            if (enemyTypes == null || enemyTypes.Count == 0)
+            {
+                return enemyPrefab;
+            }
+
+            float totalWeight = 0f;
+            for (int i = 0; i < enemyTypes.Count; i++)
+            {
+                EnemyWaveEntry entry = enemyTypes[i];
+                if (entry == null || entry.prefab == null || waveIndex < entry.minWave)
+                {
+                    continue;
+                }
+
+                totalWeight += Mathf.Max(0.1f, entry.spawnWeight);
+            }
+
+            if (totalWeight <= 0f)
+            {
+                return enemyPrefab;
+            }
+
+            float roll = UnityEngine.Random.Range(0f, totalWeight);
+            float cumulative = 0f;
+            NetworkObject fallback = enemyPrefab;
+
+            for (int i = 0; i < enemyTypes.Count; i++)
+            {
+                EnemyWaveEntry entry = enemyTypes[i];
+                if (entry == null || entry.prefab == null || waveIndex < entry.minWave)
+                {
+                    continue;
+                }
+
+                fallback = entry.prefab;
+                cumulative += Mathf.Max(0.1f, entry.spawnWeight);
+                if (roll <= cumulative)
+                {
+                    return entry.prefab;
+                }
+            }
+
+            return fallback;
+        }
+
+        private void SpawnEnemy(NetworkObject prefabToSpawn, TowerSpawnRegistry registry, int teamSlot, int localSpawnIndex)
+        {
+            if (prefabToSpawn == null)
+            {
+                prefabToSpawn = enemyPrefab;
+            }
+
             Transform spawnPoint = registry.GetEnemySpawnPoint(teamSlot, localSpawnIndex);
-            NetworkObject instance = Instantiate(enemyPrefab, spawnPoint.position, spawnPoint.rotation);
+            NetworkObject instance = Instantiate(prefabToSpawn, spawnPoint.position, spawnPoint.rotation);
 
             var presentation = instance.GetComponent<EnemyPresentation>();
             if (presentation == null)
@@ -195,6 +366,11 @@ namespace MultiplayerGame.Gameplay
             }
 
             presentation.SetPendingTeamSlot(teamSlot);
+
+            if (instance.GetComponent<EnemyHealthBar>() == null)
+            {
+                instance.gameObject.AddComponent<EnemyHealthBar>();
+            }
 
             var movement = instance.GetComponent<EnemyMovement>();
             if (movement != null)

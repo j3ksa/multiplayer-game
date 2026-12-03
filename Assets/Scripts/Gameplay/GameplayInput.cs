@@ -58,5 +58,19 @@ namespace MultiplayerGame.Gameplay
                 return Input.GetMouseButton(0);
             }
         }
+
+        public static bool UpgradePressed
+        {
+            get
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard != null)
+                {
+                    return keyboard.eKey.wasPressedThisFrame;
+                }
+
+                return Input.GetKeyDown(KeyCode.E);
+            }
+        }
     }
 }

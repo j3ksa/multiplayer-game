@@ -11,6 +11,8 @@ namespace MultiplayerGame.Gameplay
     public class EnemyHealth : NetworkBehaviour, IDamageable
     {
         [SerializeField] private int maxHealth = 30;
+        [SerializeField] private int castleDamage = 10;
+        [SerializeField] private int coinReward = 10;
 
         [Header("Dźwięki FMOD")]
         [SerializeField] private EventReference hitSound;
@@ -24,14 +26,34 @@ namespace MultiplayerGame.Gameplay
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        public int MaxHealth => Mathf.Max(1, maxHealth);
         public int CurrentHealth => health.Value;
+        public int CastleDamage => Mathf.Max(1, castleDamage);
+        public int CoinReward => Mathf.Max(0, coinReward);
+        public float HealthNormalized => Mathf.Clamp01((float)health.Value / MaxHealth);
+
+        public event System.Action<int, int> OnHealthChanged;
 
         public override void OnNetworkSpawn()
         {
+            health.OnValueChanged += HandleHealthChanged;
+
             if (IsServer)
             {
                 health.Value = maxHealth;
             }
+
+            OnHealthChanged?.Invoke(health.Value, MaxHealth);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            health.OnValueChanged -= HandleHealthChanged;
+        }
+
+        private void HandleHealthChanged(int previous, int current)
+        {
+            OnHealthChanged?.Invoke(current, MaxHealth);
         }
 
         public void ApplyDamage(int amount, ulong attackerClientId)
@@ -49,9 +71,29 @@ namespace MultiplayerGame.Gameplay
             if (health.Value <= 0)
             {
                 Debug.Log($"[EnemyHealth] Enemy defeated by client {attackerClientId}");
+                AwardKillCoins(attackerClientId);
                 if (NetworkObject.IsSpawned)
                 {
                     NetworkObject.Despawn(true);
+                }
+            }
+        }
+
+        private void AwardKillCoins(ulong attackerClientId)
+        {
+            if (CoinReward <= 0 || NetworkManager.Singleton == null)
+            {
+                return;
+            }
+
+            if (NetworkManager.Singleton.ConnectedClients.TryGetValue(attackerClientId, out var client)
+                && client != null
+                && client.PlayerObject != null)
+            {
+                var weapon = client.PlayerObject.GetComponent<PlayerWeapon>();
+                if (weapon != null)
+                {
+                    weapon.AddCoinsServer(CoinReward);
                 }
             }
         }
