@@ -1,22 +1,44 @@
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace MultiplayerGame.Gameplay
 {
-    /// <summary>
-    /// Owner sends fire requests; host validates with a hitscan raycast.
-    /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public class PlayerWeapon : NetworkBehaviour
     {
-        [SerializeField] private float fireCooldown = 0.18f;
-        [SerializeField] private float maxRayDistance = 250f;
-        [SerializeField] private int damagePerShot = 10;
+        [Header("Referencje łuku i kamery")]
         [SerializeField] private TowerTopPlayerLook look;
+        [SerializeField] private Animator bowAnimator;
+        [SerializeField] private Transform bowStringPoint;
+        [SerializeField] private GameObject loadedArrowVisual;
+        [SerializeField] private Transform arrowTailPoint;
 
-        private static Material tracerMaterial;
+        [Header("Strzała i obrażenia")]
+        [SerializeField] private ArrowProjectile arrowPrefab;
+        [SerializeField] private float minArrowSpeed = 20f;
+        [SerializeField] private float maxArrowSpeed = 60f;
+        [SerializeField] private int minDamage = 10;
+        [SerializeField] private int maxDamage = 35;
+
+        [Header("Naciąg i czas odnowienia")]
+        [SerializeField] private float drawDuration = 0.75f;
+        [SerializeField] private float minChargeToShoot = 0.1f;
+        [SerializeField] private float fireCooldown = 0.25f;
+
+        [Header("Nazwy stanów i parametrów w Animatorze")]
+        [SerializeField] private string idleStateName = "Idle";
+        [SerializeField] private string drawStateName = "Bow_Draw";
+        [SerializeField] private string releaseTriggerName = "Release";
+        [SerializeField] private string isDrawingBoolName = "IsDrawing";
+
+        private Quaternion initialLoadedArrowLocalRotation = Quaternion.identity;
+        private bool wasFireHeld;
+        private bool isDrawing;
+        private float drawTimer;
         private float nextFireTime;
+
+        private static readonly int IsDrawingHash = Animator.StringToHash("IsDrawing");
+        private static readonly int ReleaseHash = Animator.StringToHash("Release");
 
         private void Awake()
         {
@@ -24,6 +46,27 @@ namespace MultiplayerGame.Gameplay
             {
                 look = GetComponent<TowerTopPlayerLook>();
             }
+
+            if (bowAnimator == null)
+            {
+                bowAnimator = GetComponentInChildren<Animator>();
+            }
+
+            if (loadedArrowVisual != null)
+            {
+                initialLoadedArrowLocalRotation = loadedArrowVisual.transform.localRotation;
+            }
+
+            SetLoadedArrowVisible(false);
+            ResetBowToIdle();
+        }
+
+        private void OnEnable()
+        {
+            isDrawing = false;
+            wasFireHeld = false;
+            drawTimer = 0f;
+            SetLoadedArrowVisible(false);
         }
 
         private void Update()
@@ -33,23 +76,251 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
-            if (GameplayInput.FireHeld && Time.time >= nextFireTime)
+            bool fireHeld = GameplayInput.FireHeld;
+
+            if (fireHeld && !wasFireHeld && !isDrawing && Time.time >= nextFireTime)
             {
-                nextFireTime = Time.time + fireCooldown;
-                FireFromOwnerView();
+                StartDrawing();
+            }
+
+            if (isDrawing && fireHeld)
+            {
+                drawTimer += Time.deltaTime;
+                float charge = Mathf.Clamp01(drawTimer / Mathf.Max(0.01f, drawDuration));
+
+                if (bowAnimator != null && !string.IsNullOrEmpty(drawStateName))
+                {
+                    bowAnimator.speed = 0f;
+                    bowAnimator.Play(drawStateName, 0, charge);
+                }
+            }
+
+            if (isDrawing && !fireHeld)
+            {
+                float charge = Mathf.Clamp01(drawTimer / Mathf.Max(0.01f, drawDuration));
+                ReleaseShot(charge);
+            }
+
+            wasFireHeld = fireHeld;
+        }
+
+        private void LateUpdate()
+        {
+            if (isDrawing)
+            {
+                UpdateLoadedArrowTransform();
             }
         }
 
-        private void FireFromOwnerView()
+        private void StartDrawing()
         {
-            Transform camTransform = ResolveCamera();
-            Vector3 direction = camTransform.forward;
-            Vector3 origin = camTransform.position + direction * 0.5f;
-            Vector3 tracerStart = camTransform.position + direction * 3.5f;
-            Vector3 tracerEnd = camTransform.position + direction * 90f;
+            isDrawing = true;
+            drawTimer = 0f;
+            SetLoadedArrowVisible(true);
 
-            DrawTracer(tracerStart, tracerEnd, Color.yellow);
-            FireServerRpc(origin, direction);
+            if (bowAnimator != null)
+            {
+                bowAnimator.speed = 0f;
+
+                if (!string.IsNullOrEmpty(isDrawingBoolName))
+                {
+                    bowAnimator.SetBool(IsDrawingHash, true);
+                }
+
+                if (!string.IsNullOrEmpty(drawStateName))
+                {
+                    bowAnimator.Play(drawStateName, 0, 0f);
+                }
+            }
+
+            UpdateLoadedArrowTransform();
+        }
+
+        private void ReleaseShot(float charge)
+        {
+            UpdateLoadedArrowTransform();
+
+            Vector3 spawnPos = GetArrowLaunchPosition();
+            Vector3 launchDirection = GetAimDirection(spawnPos);
+
+            isDrawing = false;
+            drawTimer = 0f;
+            nextFireTime = Time.time + fireCooldown;
+            SetLoadedArrowVisible(false);
+
+            if (bowAnimator != null)
+            {
+                bowAnimator.speed = 1f;
+
+                if (!string.IsNullOrEmpty(isDrawingBoolName))
+                {
+                    bowAnimator.SetBool(IsDrawingHash, false);
+                }
+
+                if (!string.IsNullOrEmpty(releaseTriggerName))
+                {
+                    bowAnimator.SetTrigger(ReleaseHash);
+                }
+            }
+
+            if (charge < minChargeToShoot)
+            {
+                return;
+            }
+
+            float speed = Mathf.Lerp(minArrowSpeed, maxArrowSpeed, charge);
+            int damage = Mathf.RoundToInt(Mathf.Lerp(minDamage, maxDamage, charge));
+            Vector3 velocity = launchDirection * speed;
+
+            if (IsServer)
+            {
+                SpawnArrowInstance(spawnPos, velocity, damage, OwnerClientId);
+                SpawnArrowVisualClientRpc(spawnPos, velocity, damage, OwnerClientId);
+            }
+            else
+            {
+                SpawnArrowInstance(spawnPos, velocity, damage, OwnerClientId);
+                ShootArrowServerRpc(spawnPos, velocity, damage);
+            }
+        }
+
+        private void UpdateLoadedArrowTransform()
+        {
+            if (loadedArrowVisual == null || bowStringPoint == null)
+            {
+                return;
+            }
+
+            loadedArrowVisual.transform.localRotation = initialLoadedArrowLocalRotation;
+
+            if (arrowTailPoint != null && arrowTailPoint.IsChildOf(loadedArrowVisual.transform))
+            {
+                loadedArrowVisual.transform.position += bowStringPoint.position - arrowTailPoint.position;
+            }
+            else
+            {
+                loadedArrowVisual.transform.position = bowStringPoint.position;
+            }
+        }
+
+        private Vector3 GetArrowLaunchPosition()
+        {
+            if (loadedArrowVisual != null && bowStringPoint != null)
+            {
+                return loadedArrowVisual.transform.position;
+            }
+
+            if (bowStringPoint != null)
+            {
+                return bowStringPoint.position;
+            }
+
+            Transform camTransform = ResolveCamera();
+            return camTransform.position + camTransform.forward * 0.8f;
+        }
+
+        private Vector3 GetAimDirection(Vector3 fromPosition)
+        {
+            Ray aimRay = GetCenterScreenRay();
+            Vector3 targetPoint = aimRay.GetPoint(200f);
+            float closestDistance = float.MaxValue;
+
+            RaycastHit[] hits = Physics.RaycastAll(aimRay, 200f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform hitTransform = hits[i].transform;
+                if (hitTransform == transform || hitTransform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                // Celownik przyciąga strzałę wyłącznie do przeciwników, ignorując resztę geometrii
+                if (hitTransform.GetComponentInParent<EnemyHealth>() == null)
+                {
+                    continue;
+                }
+
+                if (hits[i].distance >= 1.5f && hits[i].distance < closestDistance)
+                {
+                    closestDistance = hits[i].distance;
+                    targetPoint = hits[i].point;
+                }
+            }
+
+            Vector3 dir = targetPoint - fromPosition;
+            return dir.sqrMagnitude > 0.0001f ? dir.normalized : aimRay.direction;
+        }
+
+        private Ray GetCenterScreenRay()
+        {
+            Camera cam = GetComponentInChildren<Camera>(false);
+            if (cam == null)
+            {
+                cam = GetComponentInChildren<Camera>(true);
+            }
+
+            if (cam != null)
+            {
+                return cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            }
+
+            Transform camTransform = ResolveCamera();
+            return new Ray(camTransform.position, camTransform.forward);
+        }
+
+        private void ResetBowToIdle()
+        {
+            SetLoadedArrowVisible(false);
+            if (bowAnimator != null)
+            {
+                bowAnimator.speed = 1f;
+                if (!string.IsNullOrEmpty(isDrawingBoolName))
+                {
+                    bowAnimator.SetBool(IsDrawingHash, false);
+                }
+                if (!string.IsNullOrEmpty(idleStateName))
+                {
+                    bowAnimator.Play(idleStateName, 0, 0f);
+                }
+            }
+        }
+
+        private void SpawnArrowInstance(Vector3 spawnPos, Vector3 initialVelocity, int damage, ulong shooterId)
+        {
+            if (arrowPrefab == null || initialVelocity.sqrMagnitude < 0.01f)
+            {
+                return;
+            }
+
+            ArrowProjectile arrow = Instantiate(arrowPrefab, spawnPos, Quaternion.LookRotation(initialVelocity.normalized));
+            arrow.Initialize(initialVelocity, damage, shooterId, transform);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void ShootArrowServerRpc(Vector3 spawnPos, Vector3 initialVelocity, int damage, RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            SpawnArrowInstance(spawnPos, initialVelocity, damage, senderId);
+            SpawnArrowVisualClientRpc(spawnPos, initialVelocity, damage, senderId);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void SpawnArrowVisualClientRpc(Vector3 spawnPos, Vector3 initialVelocity, int damage, ulong shooterId)
+        {
+            if (IsOwner)
+            {
+                return;
+            }
+
+            SpawnArrowInstance(spawnPos, initialVelocity, damage, shooterId);
+        }
+
+        private void SetLoadedArrowVisible(bool visible)
+        {
+            if (loadedArrowVisual != null)
+            {
+                loadedArrowVisual.SetActive(visible);
+            }
         }
 
         private Transform ResolveCamera()
@@ -61,118 +332,6 @@ namespace MultiplayerGame.Gameplay
 
             Camera cam = GetComponentInChildren<Camera>(true);
             return cam != null ? cam.transform : transform;
-        }
-
-        [Rpc(SendTo.Server)]
-        private void FireServerRpc(Vector3 origin, Vector3 direction, RpcParams rpcParams = default)
-        {
-            direction.Normalize();
-            if (direction.sqrMagnitude < 0.01f)
-            {
-                return;
-            }
-
-            ulong senderId = rpcParams.Receive.SenderClientId;
-            Vector3 end = origin + direction * maxRayDistance;
-            Color tracerColor = Color.yellow;
-
-            RaycastHit[] hits = Physics.RaycastAll(
-                origin,
-                direction,
-                maxRayDistance,
-                ~0,
-                QueryTriggerInteraction.Ignore);
-
-            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-            for (int i = 0; i < hits.Length; i++)
-            {
-                Collider hitCollider = hits[i].collider;
-                if (hitCollider == null)
-                {
-                    continue;
-                }
-
-                if (hitCollider.transform == transform || hitCollider.transform.IsChildOf(transform))
-                {
-                    continue;
-                }
-
-                EnemyHealth enemy = hitCollider.GetComponentInParent<EnemyHealth>();
-                if (enemy == null)
-                {
-                    continue;
-                }
-
-                enemy.ApplyDamage(damagePerShot, senderId);
-                end = hits[i].point;
-                tracerColor = Color.red;
-                break;
-            }
-
-            PlayFireEffectsClientRpc(origin, end, tracerColor);
-        }
-
-        [ClientRpc]
-        private void PlayFireEffectsClientRpc(Vector3 start, Vector3 end, Color color)
-        {
-            if (IsOwner || IsLocalPlayer)
-            {
-                return;
-            }
-
-            DrawTracer(start, end, color);
-        }
-
-        private static void DrawTracer(Vector3 start, Vector3 end, Color color)
-        {
-            GameObject tracer = new GameObject("ShotTracer");
-            LineRenderer line = tracer.AddComponent<LineRenderer>();
-            line.positionCount = 2;
-            line.SetPosition(0, start);
-            line.SetPosition(1, end);
-            line.startWidth = 0.08f;
-            line.endWidth = 0.03f;
-            line.useWorldSpace = true;
-            line.shadowCastingMode = ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.allowOcclusionWhenDynamic = false;
-            line.numCapVertices = 4;
-            line.material = GetTracerMaterial();
-            line.startColor = color;
-            line.endColor = new Color(color.r, color.g, color.b, 0.35f);
-            Object.Destroy(tracer, 0.22f);
-        }
-
-        private static Material GetTracerMaterial()
-        {
-            if (tracerMaterial != null)
-            {
-                return tracerMaterial;
-            }
-
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null)
-            {
-                shader = Shader.Find("Universal Render Pipeline/Unlit");
-            }
-
-            if (shader == null)
-            {
-                shader = Shader.Find("Hidden/Internal-Colored");
-            }
-
-            tracerMaterial = new Material(shader);
-            if (tracerMaterial.HasProperty("_Color"))
-            {
-                tracerMaterial.SetColor("_Color", Color.white);
-            }
-
-            if (tracerMaterial.HasProperty("_BaseColor"))
-            {
-                tracerMaterial.SetColor("_BaseColor", Color.white);
-            }
-
-            return tracerMaterial;
         }
     }
 }
