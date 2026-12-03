@@ -1,3 +1,5 @@
+using FMOD.Studio;
+using FMODUnity;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -25,6 +27,10 @@ namespace MultiplayerGame.Gameplay
         [SerializeField] private float minChargeToShoot = 0.1f;
         [SerializeField] private float fireCooldown = 0.25f;
 
+        [Header("Dźwięki FMOD")]
+        [SerializeField] private EventReference bowDrawSound;
+        [SerializeField] private EventReference bowReleaseSound;
+
         [Header("Nazwy stanów i parametrów w Animatorze")]
         [SerializeField] private string idleStateName = "Idle";
         [SerializeField] private string drawStateName = "Bow_Draw";
@@ -32,6 +38,7 @@ namespace MultiplayerGame.Gameplay
         [SerializeField] private string isDrawingBoolName = "IsDrawing";
 
         private Quaternion initialLoadedArrowLocalRotation = Quaternion.identity;
+        private EventInstance drawSoundInstance;
         private bool wasFireHeld;
         private bool isDrawing;
         private float drawTimer;
@@ -67,6 +74,17 @@ namespace MultiplayerGame.Gameplay
             wasFireHeld = false;
             drawTimer = 0f;
             SetLoadedArrowVisible(false);
+        }
+
+        private void OnDisable()
+        {
+            StopDrawSound(true);
+        }
+
+        public override void OnDestroy()
+        {
+            StopDrawSound(true);
+            base.OnDestroy();
         }
 
         private void Update()
@@ -117,6 +135,19 @@ namespace MultiplayerGame.Gameplay
             isDrawing = true;
             drawTimer = 0f;
             SetLoadedArrowVisible(true);
+            StartDrawSound();
+
+            if (IsSpawned)
+            {
+                if (IsServer)
+                {
+                    SetDrawSoundClientRpc(true);
+                }
+                else
+                {
+                    SetDrawSoundServerRpc(true);
+                }
+            }
 
             if (bowAnimator != null)
             {
@@ -147,6 +178,19 @@ namespace MultiplayerGame.Gameplay
             drawTimer = 0f;
             nextFireTime = Time.time + fireCooldown;
             SetLoadedArrowVisible(false);
+            StopDrawSound(false);
+
+            if (IsSpawned)
+            {
+                if (IsServer)
+                {
+                    SetDrawSoundClientRpc(false);
+                }
+                else
+                {
+                    SetDrawSoundServerRpc(false);
+                }
+            }
 
             if (bowAnimator != null)
             {
@@ -172,6 +216,8 @@ namespace MultiplayerGame.Gameplay
             int damage = Mathf.RoundToInt(Mathf.Lerp(minDamage, maxDamage, charge));
             Vector3 velocity = launchDirection * speed;
 
+            PlayReleaseSound(spawnPos);
+
             if (IsServer)
             {
                 SpawnArrowInstance(spawnPos, velocity, damage, OwnerClientId);
@@ -182,6 +228,42 @@ namespace MultiplayerGame.Gameplay
                 SpawnArrowInstance(spawnPos, velocity, damage, OwnerClientId);
                 ShootArrowServerRpc(spawnPos, velocity, damage);
             }
+        }
+
+        private void StartDrawSound()
+        {
+            if (bowDrawSound.IsNull)
+            {
+                return;
+            }
+
+            StopDrawSound(true);
+            drawSoundInstance = RuntimeManager.CreateInstance(bowDrawSound);
+            RuntimeManager.AttachInstanceToGameObject(drawSoundInstance, gameObject);
+            drawSoundInstance.start();
+        }
+
+        private void StopDrawSound(bool immediate)
+        {
+            if (!drawSoundInstance.isValid())
+            {
+                return;
+            }
+
+            drawSoundInstance.stop(immediate
+                ? FMOD.Studio.STOP_MODE.IMMEDIATE
+                : FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+            drawSoundInstance.release();
+        }
+
+        private void PlayReleaseSound(Vector3 position)
+        {
+            if (bowReleaseSound.IsNull)
+            {
+                return;
+            }
+
+            RuntimeManager.PlayOneShot(bowReleaseSound, position);
         }
 
         private void UpdateLoadedArrowTransform()
@@ -234,7 +316,6 @@ namespace MultiplayerGame.Gameplay
                     continue;
                 }
 
-                // Celownik przyciąga strzałę wyłącznie do przeciwników, ignorując resztę geometrii
                 if (hitTransform.GetComponentInParent<EnemyHealth>() == null)
                 {
                     continue;
@@ -297,6 +378,30 @@ namespace MultiplayerGame.Gameplay
         }
 
         [Rpc(SendTo.Server)]
+        private void SetDrawSoundServerRpc(bool active)
+        {
+            SetDrawSoundClientRpc(active);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void SetDrawSoundClientRpc(bool active)
+        {
+            if (IsOwner)
+            {
+                return;
+            }
+
+            if (active)
+            {
+                StartDrawSound();
+            }
+            else
+            {
+                StopDrawSound(false);
+            }
+        }
+
+        [Rpc(SendTo.Server)]
         private void ShootArrowServerRpc(Vector3 spawnPos, Vector3 initialVelocity, int damage, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -312,6 +417,7 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
+            PlayReleaseSound(spawnPos);
             SpawnArrowInstance(spawnPos, initialVelocity, damage, shooterId);
         }
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{69ef4829-6b45-4904-95dd-ccce6f8b96ad}">
+		<property name="assetPath">
+			<value>Medieval Music Vox Vulgaris - Rokatanc - VacnaPaul.mp3</value>
+		</property>
+		<property name="isStreaming">
+			<value>true</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>234.52799999999999</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{13718036-8b1b-429f-8a2e-cbf481b586da}</destination>
+		</relationship>
+	</object>
+</objects>

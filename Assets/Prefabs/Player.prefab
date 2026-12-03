@@ -237,6 +237,14 @@ MonoBehaviour:
   moveSpeed: 4
   maxWalkRadius: 12
   gravity: -20
+  footstepSound:
+    Guid:
+      Data1: -764644232
+      Data2: 1264424421
+      Data3: 1301602490
+      Data4: 1647117548
+    Path: event:/Footsteps
+  stepInterval: 0.27
 --- !u!114 &5566778899001122336
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -295,6 +303,20 @@ MonoBehaviour:
   drawDuration: 0.75
   minChargeToShoot: 0.15
   fireCooldown: 0.2
+  bowDrawSound:
+    Guid:
+      Data1: -1740072646
+      Data2: 1245574477
+      Data3: 1055896206
+      Data4: -1572837561
+    Path: event:/Bow_Draw
+  bowReleaseSound:
+    Guid:
+      Data1: 901536249
+      Data2: 1183075069
+      Data3: 1893649322
+      Data4: 317439875
+    Path: event:/Bow_Release
   idleStateName: Idle
   drawStateName: Bow_Draw
   releaseTriggerName: Release

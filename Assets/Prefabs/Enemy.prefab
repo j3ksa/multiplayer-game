@@ -63,23 +63,39 @@ MeshRenderer:
   m_LightProbeUsage: 1
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: d5e3b02c8e4f5b7a9c2d1e3f4a5b6c7d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
   m_ScaleInLightmap: 1
   m_ReceiveGI: 1
   m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
   m_ImportantGI: 0
   m_StitchLightmapSeams: 1
   m_SelectedEditorRenderState: 3
   m_MinimumChartSize: 4
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!136 &4100010005
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -115,7 +131,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2893746501
+  GlobalObjectIdHash: 1329501345
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -188,7 +204,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90108, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.EnemyHealth
+  ShowTopMostFoldoutHeaderGroup: 1
   maxHealth: 30
+  hitSound:
+    Guid:
+      Data1: 63419089
+      Data2: 1169202779
+      Data3: -2040451945
+      Data4: -2021179282
+    Path: event:/Hit
+  rareExtraSound:
+    Guid:
+      Data1: 665201266
+      Data2: 1286558774
+      Data3: -986744130
+      Data4: 855129749
+    Path: event:/HitRare
+  rareSoundChance: 0.066
 --- !u!114 &4100010009
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -201,7 +233,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f90109, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.EnemyMovement
-  moveSpeed: 3.5
+  ShowTopMostFoldoutHeaderGroup: 1
+  baseMoveSpeed: 3.5
+  reachCastleDistance: 3
   moveTargetOverride: {fileID: 0}
 --- !u!114 &4100010010
 MonoBehaviour:
@@ -215,3 +249,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7aa8bc91d4e2f403a9b5c6d7e8f9010a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MultiplayerGame.Gameplay.EnemyPresentation
+  ShowTopMostFoldoutHeaderGroup: 1
