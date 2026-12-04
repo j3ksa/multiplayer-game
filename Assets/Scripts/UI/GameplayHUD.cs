@@ -15,6 +15,18 @@ namespace MultiplayerGame.UI
         [SerializeField] private WaveSpawner waveSpawner;
         [SerializeField] private bool showCrosshair = true;
 
+        private bool externalUi;
+
+        /// <summary>
+        /// Switches off the IMGUI HUD because another UI (Age of Chess UI Toolkit) draws it.
+        /// </summary>
+        public void UseExternalUI()
+        {
+            externalUi = true;
+        }
+
+        public WaveSpawner WaveSpawner => waveSpawner;
+
         private void Update()
         {
             if (waveSpawner == null && SessionManager.Instance != null)
@@ -25,6 +37,11 @@ namespace MultiplayerGame.UI
 
         private void OnGUI()
         {
+            if (externalUi)
+            {
+                return;
+            }
+
             if (SessionManager.Instance == null || !SessionManager.Instance.IsMatchStarted)
             {
                 return;
@@ -133,7 +150,7 @@ namespace MultiplayerGame.UI
             }
         }
 
-        private static PlayerWeapon ResolveLocalPlayerWeapon()
+        internal static PlayerWeapon ResolveLocalPlayerWeapon()
         {
             if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClient == null)
             {
@@ -144,7 +161,7 @@ namespace MultiplayerGame.UI
             return playerObj != null ? playerObj.GetComponent<PlayerWeapon>() : null;
         }
 
-        private static int ResolveLocalCastleIndex()
+        internal static int ResolveLocalCastleIndex()
         {
             if (SessionManager.Instance == null || NetworkManager.Singleton == null)
             {
@@ -163,7 +180,7 @@ namespace MultiplayerGame.UI
             return 0;
         }
 
-        private static bool IsLocalPlayerSpawned()
+        internal static bool IsLocalPlayerSpawned()
         {
             if (NetworkManager.Singleton == null)
             {

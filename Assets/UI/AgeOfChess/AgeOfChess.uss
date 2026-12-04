@@ -1,0 +1,112 @@
+/* Age of Chess — przeniesione z Figmy (plik "Age of chess", Page 1).
+   Wartości liczbowe 1:1 z Figmy; efekty, których USS nie ma (box-shadow, inset shadow,
+   pattern fill z kryciem), są wypieczone w teksturach w Textures/. */
+
+/* ---------- tło ---------- */
+
+.aoc-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    background-color: #1E1E1E;
+    background-image: url("Textures/bg_tile.png");
+    background-repeat: repeat;
+    background-size: 275.5px 275.5px;
+}
+
+/* Scena 1920x1080 wyśrodkowana; pozycje absolutne jak w ramce Figmy. */
+.aoc-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1920px;
+    height: 1080px;
+    translate: -50% -50%;
+    background-image: url("Textures/bg_tile.png");
+    background-repeat: repeat;
+    background-size: 275.5px 275.5px;
+}
+
+/* Inset shadow ramki: 0 0 20px 20px rgba(40,22,22,0.5) — 9-slice. */
+.aoc-vignette {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("Textures/vignette.png");
+    -unity-slice-left: 64;
+    -unity-slice-right: 64;
+    -unity-slice-top: 64;
+    -unity-slice-bottom: 64;
+}
+
+/* ---------- hetmany (cień wypieczony, +60 px marginesu z każdej strony) ---------- */
+
+.aoc-queen {
+    position: absolute;
+    background-size: 100% 100%;
+}
+
+.aoc-queen--white {
+    left: -86.76px;
+    top: 430.98px;
+    width: 447px;
+    height: 757px;
+    rotate: 6.74deg;
+    background-image: url("Textures/queen_white.png");
+}
+
+.aoc-queen--black {
+    left: 1512.39px;
+    top: 401.2px;
+    width: 477px;
+    height: 815px;
+    rotate: -12.39deg;
+    background-image: url("Textures/queen_black.png");
+}
+
+/* ---------- tekst ---------- */
+
+.aoc-text {
+    -unity-font-definition: url("Fonts/IMFePIit28P.ttf");
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
+    color: #FFFFFF;
+    text-shadow: -8px 5px 8px rgba(87, 33, 33, 0.5);
+    -unity-text-outline-color: #1A0A0A;
+    -unity-text-outline-width: 6px;
+    white-space: nowrap;
+    margin: 0;
+    padding: 0;
+}
+
+/* Figma: 128px, leading 0.85 (= 108.8px), tracking 14.08px. USS nie ma line-height,
+   więc każda linia to osobny Label o wysokości 108.8px. */
+.aoc-title {
+    position: absolute;
+    left: 0;
+    top: 104px;
+    width: 1920px;
+    align-items: center;
+}
+
+.aoc-title__line {
+    font-size: 128px;
+    letter-spacing: 14.08px;
+    height: 108.8px;
+}
+
+/* ---------- przycisk Play (pionek, styl .aoc-pawn--play w AgeOfChessScreens.uss) ---------- */
+
+/* Srodek przycisku z Figmy: x 716 + 505/2, y 496 + 184/2. Przycisk centrowany na kotwicy. */
+.aoc-play-anchor {
+    position: absolute;
+    left: 968.5px;
+    top: 588px;
+    width: 0;
+    height: 0;
+}

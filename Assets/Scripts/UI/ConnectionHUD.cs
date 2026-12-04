@@ -91,6 +91,12 @@ namespace MultiplayerGame.UI
         private bool forceHideMenu;
 
         private LobbyUI lobbyUI;
+
+        /// <summary>Raised whenever the status message changes (used by external UI such as Age of Chess UI).</summary>
+        public event Action<string> StatusChanged;
+
+        public string PlayerName => playerNameInput;
+        public bool IsConnecting => isConnecting;
         private readonly List<GameObject> spawnedServerEntries = new List<GameObject>();
 
         private void Awake()
@@ -142,6 +148,14 @@ namespace MultiplayerGame.UI
             }
 
             RemoveCustomUIBindings();
+        }
+
+        /// <summary>
+        /// Switches off the built-in IMGUI fallback because another UI (Age of Chess UI Toolkit) drives this component.
+        /// </summary>
+        public void UseExternalUI()
+        {
+            useFallbackOnGUI = false;
         }
 
         public void SetMenuVisible(bool visible)
@@ -336,6 +350,62 @@ namespace MultiplayerGame.UI
             {
                 statusMessageText.text = msg;
             }
+
+            StatusChanged?.Invoke(msg);
+        }
+
+        // Parameterised entry points for external UI (no dependency on the Inspector input fields).
+
+        public void HostGame(string lobbyName, bool relay, ushort port)
+        {
+            if (isConnecting) return;
+
+            if (!string.IsNullOrWhiteSpace(lobbyName))
+            {
+                hostLobbyName = lobbyName.Trim();
+            }
+
+            directPortInput = (port == 0 ? (ushort)7777 : port).ToString();
+
+            if (relay)
+            {
+                OnHostRelayClicked();
+            }
+            else
+            {
+                OnHostDirectClicked();
+            }
+        }
+
+        public void JoinWithCode(string code)
+        {
+            code = code?.ToUpper().Trim();
+            if (string.IsNullOrEmpty(code))
+            {
+                SetStatus("Please enter a valid Join Code.");
+                return;
+            }
+
+            if (isConnecting) return;
+            _ = StartRelayClientAsync(code);
+        }
+
+        public void JoinDirect(string ip, ushort port)
+        {
+            if (string.IsNullOrWhiteSpace(ip))
+            {
+                SetStatus("Enter an IP address.");
+                return;
+            }
+
+            if (isConnecting) return;
+            StartDirectClient(ip.Trim(), port == 0 ? (ushort)7777 : port);
+        }
+
+        public void JoinServer(DiscoveredServer server)
+        {
+            if (server == null || isConnecting) return;
+            JoinDiscoveredServer(server);
         }
 
         #endregion

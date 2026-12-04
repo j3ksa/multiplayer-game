@@ -53,6 +53,17 @@ namespace MultiplayerGame.UI
 
         private bool forceHideLobby;
 
+        /// <summary>Raised whenever the status message changes (used by external UI such as Age of Chess UI).</summary>
+        public event Action<string> StatusChanged;
+
+        /// <summary>
+        /// Switches off the built-in IMGUI fallback because another UI (Age of Chess UI Toolkit) drives this component.
+        /// </summary>
+        public void UseExternalUI()
+        {
+            useFallbackOnGUI = false;
+        }
+
         public string ActiveJoinCode { get; set; } = "";
         public string ConnectionModeInfo { get; set; } = "Online";
 
@@ -168,6 +179,8 @@ namespace MultiplayerGame.UI
             {
                 statusMessageText.text = message;
             }
+
+            StatusChanged?.Invoke(message);
         }
 
         #endregion

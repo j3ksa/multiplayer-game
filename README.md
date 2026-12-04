@@ -9,6 +9,7 @@ Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 
 - **Renderowanie i wejście:** Universal Render Pipeline (`17.4.0`), Input System (`1.19.0`)
 - **Sieć:** Netcode for GameObjects (`2.13.3`), Unity Transport (`2.7.4`), Unity Relay & Authentication, LAN Discovery
 - **Audio:** FMOD Studio
+- **Interfejs:** UI Toolkit (ekrany Age of Chess w `Assets/UI/AgeOfChess`) podpięty do istniejących `ConnectionHUD`, `LobbyUI` i `GameplayHUD`
 
 ---
 
@@ -18,7 +19,7 @@ Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 
 1. Otwórz projekt w **Unity `6000.4.2f1`**.
 2. Załaduj scenę `Assets/Scenes/SampleScene.unity`.
 3. Upewnij się, że w **Edit → Project Settings → Player → Active Input Handling** ustawiona jest opcja **Both**.
-4. Naciśnij **Play**, aby uruchomić ekran łączenia (Connection HUD).
+4. Naciśnij **Play**, aby uruchomić ekran tytułowy Age of Chess (Play → lista gier / Host Game / Direct Connect).
 5. Jeden gracz zakłada pokój (**Host**), drugi dołącza (**Client**), obaj potwierdzają gotowość w lobby, po czym host rozpoczyna mecz (**Start Match**).
 
 ### 2. Tryby połączenia multiplayer
@@ -29,7 +30,13 @@ Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 
 - **Direct IP / LAN (sieć lokalna lub VPN):**
   - Host nasłuchuje na porcie `7777`; klient łączy się bezpośrednio podając adres IP hosta lub korzysta z wykrywania w sieci lokalnej (LAN).
 
-### 3. Budowanie wersji PC (Windows Standalone)
+### 3. Interfejs Age of Chess (UI Toolkit)
+- Ekrany: tytułowy, lista gier (LAN / Relay), hostowanie, Direct Connect, lobby, HUD rozgrywki, koniec meczu (gotowy, gra go jeszcze nie wywołuje) i ustawienia (głośność i czułość myszy zapisują się w `PlayerPrefs`, ale nie sterują jeszcze FMOD ani obrotem kamery).
+- `AgeOfChessUIBridge` (`Assets/Scripts/UI`) uruchamia się samoczynnie w scenie z `ConnectionHUD`, ładuje prefab `Assets/UI/AgeOfChess/Resources/AgeOfChessUI.prefab` i przekazuje zdarzenia UI do `ConnectionHUD` / `LobbyUI` oraz dane gry do UI. Całą logikę sieciową nadal wykonują dotychczasowe komponenty.
+- Gdy prefab zniknie, działa dotychczasowy IMGUI (stare okna są tylko wyłączane po podpięciu nowego UI).
+- Po zmianie `AgeOfChess.uxml` / `.uss` wystarczy zapis plików; prefab i PanelSettings odtwarza **Tools → Multiplayer → Age of Chess UI → Rebuild UI prefab**.
+
+### 4. Budowanie wersji PC (Windows Standalone)
 1. W górnym menu Unity wybierz **Tools → Multiplayer → Build Windows Standalone (.exe)**.
 2. Gotowy build zostanie zapisany w katalogu `Builds/`.
 3. Do testów lokalnych na jednym komputerze można uruchomić jednocześnie edytor Unity (jako Host) oraz zbudowany plik `.exe` (jako Client).

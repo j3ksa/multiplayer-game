@@ -1,0 +1,177 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="AgeOfChess.uss" />
+    <Style src="AgeOfChessScreens.uss" />
+    <!-- Figma: Age of chess / "Slide 16:9 - 1" (1:2), ramka 1920x1080 -->
+    <ui:VisualElement name="root" class="aoc-root">
+        <ui:VisualElement name="stage" class="aoc-stage">
+
+            <!-- Wspolne tlo menu (Figma: hetmany + tytul na kazdym ekranie menu). Chowane tylko w rozgrywce (HUD). -->
+            <ui:VisualElement name="bg-layer" class="aoc-screen" picking-mode="Ignore">
+                <ui:VisualElement name="queen-white" class="aoc-queen aoc-queen--white" picking-mode="Ignore" />
+                <ui:VisualElement name="queen-black" class="aoc-queen aoc-queen--black" picking-mode="Ignore" />
+                <ui:VisualElement name="title" class="aoc-title" picking-mode="Ignore">
+                    <ui:Label text="AGE" class="aoc-text aoc-title__line" />
+                    <ui:Label text="OF" class="aoc-text aoc-title__line" />
+                    <ui:Label text="CHESS" class="aoc-text aoc-title__line" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 1: tytulowy (Figma: main_menu) ===== -->
+            <ui:VisualElement name="screen-title" class="aoc-screen" picking-mode="Ignore">
+                <!-- Figma: Component 1 (2:165) - Default / Variant2 = hover / Variant3 = wcisniety -->
+                <ui:VisualElement name="play-anchor" class="aoc-play-anchor" picking-mode="Ignore">
+                    <ui:Button name="play-button" text="Play" class="aoc-ui aoc-pawn aoc-pawn--play" />
+                </ui:VisualElement>
+                <ui:Button name="title-settings" text="Settings" class="aoc-ui aoc-hexbtn aoc-pos-title-settings" />
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 2: menu polaczenia (Figma: Play_menu = lista serwerow + Back / Connect) ===== -->
+            <ui:VisualElement name="screen-menu" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement name="server-box" class="aoc-frame aoc-pos-menu-box">
+                    <ui:ScrollView name="server-list" class="aoc-serverlist" />
+                </ui:VisualElement>
+                <ui:Button name="menu-host" text="Host Game" class="aoc-ui aoc-hexbtn aoc-pos-menu-host" />
+                <ui:Button name="refresh" text="Refresh" class="aoc-ui aoc-hexbtn aoc-pos-menu-refresh" />
+                <ui:Button name="menu-direct" text="Direct Connect" class="aoc-ui aoc-hexbtn aoc-pos-menu-direct" />
+                <ui:VisualElement class="aoc-pos-menu-name">
+                    <ui:Label text="Your name" class="aoc-ui aoc-small-label" />
+                    <ui:TextField name="player-name" class="aoc-pillfield" value="Player" max-length="16" />
+                </ui:VisualElement>
+                <ui:Label name="menu-status" text="" class="aoc-ui aoc-status aoc-pos-status" />
+                <ui:VisualElement class="aoc-actions" picking-mode="Ignore">
+                    <ui:Button name="menu-back" text="Back" class="aoc-ui aoc-pawn aoc-pawn--m" />
+                    <ui:Button name="menu-connect" text="Connect" class="aoc-ui aoc-pawn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 2b: hostowanie (ConnectionHUD: Host New Game; w Figmie brak - zaprojektowane z tych samych elementow) ===== -->
+            <ui:VisualElement name="screen-host" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement class="aoc-frame aoc-pos-form-box aoc-form">
+                    <ui:Label text="Lobby name" class="aoc-ui aoc-small-label" />
+                    <ui:TextField name="host-name" class="aoc-pillfield" value="My Lobby" max-length="24" />
+                    <ui:Label text="Connection" class="aoc-ui aoc-small-label aoc-form__gap" />
+                    <ui:VisualElement class="aoc-form__row">
+                        <ui:Button name="mode-relay" text="Relay (Online)" class="aoc-ui aoc-hexbtn aoc-hexbtn--half aoc-hexbtn--on" />
+                        <ui:Button name="mode-direct" text="Direct IP (LAN)" class="aoc-ui aoc-hexbtn aoc-hexbtn--half" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="host-port-row" class="aoc-hidden">
+                        <ui:Label text="Port" class="aoc-ui aoc-small-label aoc-form__gap" />
+                        <ui:TextField name="host-port" class="aoc-pillfield" value="7777" max-length="5" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="host-status" text="" class="aoc-ui aoc-status aoc-pos-status" />
+                <ui:VisualElement class="aoc-actions" picking-mode="Ignore">
+                    <ui:Button name="host-back" text="Back" class="aoc-ui aoc-pawn aoc-pawn--m" />
+                    <ui:Button name="host-create" text="Host" class="aoc-ui aoc-pawn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 2c: Direct Connect (kod Relay albo IP; w Figmie brak) ===== -->
+            <ui:VisualElement name="screen-direct" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement class="aoc-frame aoc-pos-form-box aoc-form">
+                    <ui:Label text="Relay code (leave empty to use IP)" class="aoc-ui aoc-small-label" />
+                    <ui:TextField name="join-code" class="aoc-pillfield" value="" max-length="12" />
+                    <ui:Label text="IP address" class="aoc-ui aoc-small-label aoc-form__gap" />
+                    <ui:TextField name="direct-ip" class="aoc-pillfield" value="127.0.0.1" max-length="39" />
+                    <ui:Label text="Port" class="aoc-ui aoc-small-label aoc-form__gap" />
+                    <ui:TextField name="direct-port" class="aoc-pillfield" value="7777" max-length="5" />
+                </ui:VisualElement>
+                <ui:Label name="direct-status" text="" class="aoc-ui aoc-status aoc-pos-status" />
+                <ui:VisualElement class="aoc-actions" picking-mode="Ignore">
+                    <ui:Button name="direct-back" text="Back" class="aoc-ui aoc-pawn aoc-pawn--m" />
+                    <ui:Button name="direct-connect" text="Connect" class="aoc-ui aoc-pawn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 3: lobby (LobbyUI + PlayerEntryUI; w Figmie brak) ===== -->
+            <ui:VisualElement name="screen-lobby" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement class="aoc-frame aoc-pos-lobby-box aoc-lobby">
+                    <ui:Label name="lobby-title" text="Game Lobby" class="aoc-ui aoc-lobby__title" />
+                    <ui:VisualElement class="aoc-lobby__meta">
+                        <ui:Label name="lobby-mode" text="Mode: Online" class="aoc-ui aoc-small-label" />
+                        <ui:Label name="lobby-count" text="0 / 2 Players" class="aoc-ui aoc-small-label" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="lobby-code-row" class="aoc-lobby__meta">
+                        <ui:Label name="lobby-code" text="N/A (Direct)" class="aoc-ui aoc-code" />
+                        <ui:Button name="lobby-copy" text="Copy Code" class="aoc-ui aoc-hexbtn aoc-hexbtn--small" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="lobby-roster" class="aoc-roster" />
+                </ui:VisualElement>
+                <ui:Label name="lobby-status" text="" class="aoc-ui aoc-status aoc-pos-status" />
+                <ui:VisualElement class="aoc-actions" picking-mode="Ignore">
+                    <ui:Button name="lobby-leave" text="Leave" class="aoc-ui aoc-pawn aoc-pawn--m" />
+                    <ui:Button name="lobby-ready" text="Ready" class="aoc-ui aoc-pawn" />
+                    <ui:Button name="lobby-start" text="Start" class="aoc-ui aoc-pawn aoc-hidden" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 4: HUD rozgrywki (GameplayHUD; przezroczysty - tlo gry widoczne) ===== -->
+            <ui:VisualElement name="screen-hud" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement name="hud-panel" class="aoc-frame aoc-hud" picking-mode="Ignore">
+                    <ui:Label name="hud-castle" text="Blue Castle HP" class="aoc-ui aoc-hud__title" picking-mode="Ignore" />
+                    <ui:Label name="hud-hp" text="100 / 100" class="aoc-ui aoc-hud__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="aoc-bar" picking-mode="Ignore">
+                        <ui:VisualElement name="hud-bar-fill" class="aoc-bar__fill" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="hud-wave" text="Wave 1 / 10" class="aoc-ui aoc-hud__title aoc-hud__wave" picking-mode="Ignore" />
+                    <ui:Label name="hud-threats" text="Minions attacking you: 0" class="aoc-ui aoc-hud__text" picking-mode="Ignore" />
+                    <ui:Label name="hud-perteam" text="Spawned per team this wave: 0" class="aoc-ui aoc-hud__text" picking-mode="Ignore" />
+                    <ui:VisualElement name="hud-bow-block" class="aoc-hidden" picking-mode="Ignore">
+                        <ui:Label name="hud-coins" text="Coins: 0" class="aoc-ui aoc-hud__title aoc-hud__coins" picking-mode="Ignore" />
+                        <ui:Label name="hud-bow" text="" class="aoc-ui aoc-hud__text" picking-mode="Ignore" />
+                        <ui:Label name="hud-upgrade" text="" class="aoc-ui aoc-hud__text aoc-hud__upgrade aoc-hidden" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="hud-crosshair" class="aoc-crosshair" picking-mode="Ignore">
+                    <ui:VisualElement class="aoc-crosshair__h" picking-mode="Ignore" />
+                    <ui:VisualElement class="aoc-crosshair__v" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 5: koniec meczu (w Figmie brak) ===== -->
+            <ui:VisualElement name="screen-end" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement class="aoc-frame aoc-pos-end-box aoc-endbox">
+                    <ui:Label name="end-title" text="VICTORY" class="aoc-text aoc-end__title" />
+                    <ui:Label name="end-detail" text="" class="aoc-ui aoc-end__detail" />
+                </ui:VisualElement>
+                <ui:VisualElement class="aoc-actions" picking-mode="Ignore">
+                    <ui:Button name="end-menu" text="Menu" class="aoc-ui aoc-pawn aoc-pawn--m" />
+                    <ui:Button name="end-lobby" text="Lobby" class="aoc-ui aoc-pawn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- ===== Ekran 6: ustawienia (Figma: Settings_menu + Settings_box + Volume_chess_bar) ===== -->
+            <ui:VisualElement name="screen-settings" class="aoc-screen aoc-hidden" picking-mode="Ignore">
+                <ui:VisualElement class="aoc-frame aoc-pos-settings-box aoc-settings">
+                    <ui:Label text="Volume" class="aoc-ui aoc-settings__title" />
+                    <ui:VisualElement class="aoc-setrow">
+                        <ui:Label text="Master" class="aoc-ui aoc-setrow__label" />
+                        <ui:VisualElement name="set-master" class="aoc-chessbar" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="aoc-setrow">
+                        <ui:Label text="Music" class="aoc-ui aoc-setrow__label" />
+                        <ui:VisualElement name="set-music" class="aoc-chessbar" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="aoc-setrow">
+                        <ui:Label text="Effects" class="aoc-ui aoc-setrow__label" />
+                        <ui:VisualElement name="set-sfx" class="aoc-chessbar" />
+                    </ui:VisualElement>
+                    <ui:Label text="Controls" class="aoc-ui aoc-settings__title aoc-settings__title--second" />
+                    <ui:VisualElement class="aoc-setrow">
+                        <ui:Label text="Mouse" class="aoc-ui aoc-setrow__label" />
+                        <ui:VisualElement name="set-mouse" class="aoc-chessbar" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="aoc-setrow">
+                        <ui:Label text="Fullscreen" class="aoc-ui aoc-setrow__label" />
+                        <ui:Button name="set-fullscreen" text="ON" class="aoc-ui aoc-hexbtn aoc-hexbtn--small" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="aoc-actions" picking-mode="Ignore">
+                    <ui:Button name="settings-back" text="Back" class="aoc-ui aoc-pawn aoc-pawn--m" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+        </ui:VisualElement>
+        <ui:VisualElement name="vignette" class="aoc-vignette" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>
