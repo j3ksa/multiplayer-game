@@ -1,0 +1,614 @@
+/* Age of Chess - ekrany dodatkowe, stylistyka z Figmy (plik "Age of chess", strona Page 1):
+   - Play_menu: ramka z poszarpanym czarnym brzegiem, wiersze-pigulki "Name: ... | Players: x/y",
+     przyciski-pionki Back (odbity) i Connect;
+   - Settings_menu / Settings_box / Settings_button: szesciokatne przyciski, paski szachowe (Volume_chess_bar);
+   - na kazdym ekranie menu zostaja szachownica, hetmany i (mniejszy) tytul.
+   Tekstury frame / pill_* / hex_* / pawn_* sa wygenerowane z grafik Figmy (kolory i ksztalty z pliku "Age of chess").
+   Wartosci oparte na zrzutach z Figmy; elementy, ktorych w Figmie nie ma
+   (Host, Direct Connect, lobby, HUD, koniec meczu), zbudowane z tych samych elementow. */
+
+/* ---------- ogolne ---------- */
+
+.aoc-screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.aoc-hidden {
+    display: none;
+}
+
+.aoc-ui {
+    -unity-font-definition: url("Fonts/IMFePIit28P.ttf");
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+    color: #FFFFFF;
+    font-size: 32px;
+    text-shadow: 0 0 6px rgba(0, 0, 0, 0.95);
+    -unity-text-outline-color: #000000;
+    -unity-text-outline-width: 3px;
+    white-space: nowrap;
+    margin: 0;
+    padding: 0;
+}
+
+/* W rozgrywce UI jest przezroczyste - widac gre (tlo, hetmany i winieta znikaja). */
+.aoc-root.aoc-ingame {
+    background-image: none;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.aoc-root.aoc-ingame .aoc-stage {
+    background-image: none;
+}
+
+.aoc-root.aoc-ingame .aoc-vignette {
+    display: none;
+}
+
+/* Tytul na ekranach menu mniejszy (Figma: Play_menu / Settings_menu). */
+.aoc-title--small {
+    top: 92px;
+}
+
+.aoc-title--small .aoc-title__line {
+    font-size: 80px;
+    letter-spacing: 8.8px;
+    height: 68px;
+    -unity-text-outline-width: 4px;
+}
+
+/* ---------- ramka (Figma: server_list_box / Settings_box) ---------- */
+
+.aoc-frame {
+    position: absolute;
+    background-image: url("Textures/frame.png");
+    -unity-slice-left: 80;
+    -unity-slice-right: 80;
+    -unity-slice-top: 80;
+    -unity-slice-bottom: 80;
+    padding: 52px 56px;
+}
+
+.aoc-pos-menu-box { left: 636px; top: 324px; width: 648px; height: 402px; padding: 0; }
+.aoc-pos-form-box { left: 610px; top: 312px; width: 700px; height: 450px; padding: 44px 56px; }
+.aoc-pos-lobby-box { left: 560px; top: 324px; width: 800px; height: 420px; padding: 48px 60px; }
+.aoc-pos-end-box { left: 560px; top: 360px; width: 800px; height: 320px; padding: 40px 60px; }
+.aoc-pos-settings-box { left: 610px; top: 310px; width: 700px; height: 470px; padding: 48px 60px; }
+
+/* ---------- pionki (Figma: button / button_mirrored) ---------- */
+
+.aoc-actions {
+    position: absolute;
+    left: 0;
+    top: 709px;
+    width: 100%;
+    height: 340px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Model pionka z Figmy (button / button_mirrored): tekstury pawn_* przetworzone ze zrzutow Figmy.
+   Element = cala tekstura (z poswiata); widoczny pionek ~413 px szerokosci. Hover/pressed maja wieksze/mniejsze
+   tekstury, wiec skalujemy element tak, by proporcje zostaly (1.096 / 0.989). */
+.aoc-pawn {
+    width: 518px;
+    height: 340px;
+    margin: 0 11px;
+    padding: 0 48px 0 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("Textures/pawn_default.png");
+    background-size: 100% 100%;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    font-size: 74px;
+    letter-spacing: 4px;
+    color: #FFFFFF;
+    -unity-text-outline-color: #000000;
+    -unity-text-outline-width: 7px;
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+    transition-property: scale;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out-back;
+}
+
+.aoc-pawn--m {
+    padding: 0 0 0 48px;
+    background-image: url("Textures/pawn_m_default.png");
+}
+
+/* Przycisk Play na ekranie tytulowym: ten sam model pionka, wiekszy; srodek w play-anchor (Figma: 968.5, 588). */
+.aoc-pawn--play {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 622px;
+    height: 408px;
+    margin: 0;
+    padding: 0 58px 0 0;
+    translate: -50% -50%;
+    font-size: 96px;
+    letter-spacing: 6px;
+    -unity-text-outline-width: 8px;
+}
+
+.aoc-pawn:hover {
+    background-image: url("Textures/pawn_hover.png");
+    scale: 1.096 1.096;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.aoc-pawn--m:hover {
+    background-image: url("Textures/pawn_m_hover.png");
+}
+
+.aoc-pawn:active {
+    background-image: url("Textures/pawn_pressed.png");
+    scale: 0.989 0.989;
+    color: #D8D8D8;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    transition-duration: 0.08s;
+}
+
+.aoc-pawn--m:active {
+    background-image: url("Textures/pawn_m_pressed.png");
+}
+
+.aoc-pawn:focus {
+    border-width: 0;
+}
+
+.aoc-pawn:disabled {
+    opacity: 0.4;
+}
+
+/* ---------- szesciokaty (Figma: Settings_button) ---------- */
+
+.aoc-hexbtn {
+    width: 350px;
+    height: 88px;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("Textures/hex_default.png");
+    background-size: 100% 100%;
+    -unity-text-align: middle-center;
+    font-size: 34px;
+    letter-spacing: 2px;
+    -unity-text-outline-width: 4px;
+    transition-property: scale;
+    transition-duration: 0.12s;
+    transition-timing-function: ease-out;
+}
+
+.aoc-hexbtn:hover {
+    background-image: url("Textures/hex_hover.png");
+    scale: 1.04 1.04;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.aoc-hexbtn:active {
+    background-image: url("Textures/hex_pressed.png");
+    scale: 0.96 0.96;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.aoc-hexbtn:focus {
+    border-width: 0;
+}
+
+.aoc-hexbtn--on {
+    background-image: url("Textures/hex_hover.png");
+}
+
+.aoc-hexbtn--half {
+    width: 288px;
+    height: 72px;
+    font-size: 26px;
+}
+
+.aoc-hexbtn--small {
+    width: 224px;
+    height: 56px;
+    font-size: 24px;
+    letter-spacing: 1px;
+}
+
+.aoc-pos-title-settings { position: absolute; left: 793px; top: 735px; }
+.aoc-pos-menu-host { position: absolute; left: 256px; top: 380px; }
+.aoc-pos-menu-refresh { position: absolute; left: 256px; top: 480px; }
+.aoc-pos-menu-direct { position: absolute; left: 1314px; top: 380px; }
+
+.aoc-pos-menu-name {
+    position: absolute;
+    left: 1328px;
+    top: 480px;
+    width: 322px;
+}
+
+.aoc-pos-status {
+    position: absolute;
+    left: 0;
+    top: 985px;
+    width: 100%;
+    -unity-text-align: middle-center;
+}
+
+/* ---------- tekst pomocniczy ---------- */
+
+.aoc-small-label {
+    font-size: 30px;
+    color: #FFFFFF;
+    margin-bottom: 2px;
+}
+
+.aoc-status {
+    font-size: 28px;
+    color: #FFD600;
+    min-height: 36px;
+}
+
+.aoc-code {
+    font-size: 40px;
+    letter-spacing: 5px;
+    color: #FFFFFF;
+    flex-grow: 1;
+}
+
+/* ---------- lista serwerow (Figma: server) ---------- */
+
+.aoc-serverlist {
+    position: absolute;
+    left: 48px;
+    top: 26px;
+    width: 552px;
+    height: 350px;
+}
+
+.aoc-serverlist .unity-scroll-view__vertical-scroller {
+    display: none;
+}
+
+.aoc-serverrow {
+    width: 552px;
+    height: 77px;
+    margin: 0;
+    padding: 0 0 0 36px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("Textures/pill_default.png");
+    -unity-slice-left: 28;
+    -unity-slice-right: 28;
+    -unity-slice-top: 28;
+    -unity-slice-bottom: 28;
+    -unity-text-align: middle-left;
+    font-size: 28px;
+    letter-spacing: 1px;
+    -unity-text-outline-width: 3px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    flex-direction: row;
+    align-items: center;
+}
+
+.aoc-serverrow:hover {
+    background-image: url("Textures/pill_hover.png");
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.aoc-serverrow:focus {
+    border-width: 0;
+}
+
+.aoc-serverrow--selected,
+.aoc-serverrow--selected:hover {
+    background-image: url("Textures/pill_selected.png");
+}
+
+.aoc-serverrow--full {
+    opacity: 0.55;
+}
+
+.aoc-serverrow__text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 30px;
+    letter-spacing: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aoc-empty {
+    font-size: 28px;
+    color: #BDBDBD;
+    -unity-text-align: middle-center;
+    margin-top: 120px;
+}
+
+/* ---------- pola tekstowe jako pigulki ---------- */
+
+/* Tekstura pigulki ma ~12 px przezroczystego brzegu - kompensujemy, zeby widoczna krawedz zrownala sie z etykieta. */
+.aoc-pillfield {
+    margin: 0 -12px 4px -12px;
+    padding: 0;
+}
+
+.aoc-pillfield .unity-base-field__input {
+    margin: 0;
+}
+
+.aoc-pillfield .unity-base-text-field__input {
+    -unity-font-definition: url("Fonts/IMFePIit28P.ttf");
+    background-image: url("Textures/pill_default.png");
+    -unity-slice-left: 28;
+    -unity-slice-right: 28;
+    -unity-slice-top: 28;
+    -unity-slice-bottom: 28;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: #FFFFFF;
+    -unity-font-style: normal;
+    font-size: 32px;
+    letter-spacing: 2px;
+    min-height: 66px;
+    padding: 0 34px;
+    margin: 0;
+    -unity-text-align: middle-left;
+}
+
+.aoc-pillfield .unity-base-text-field__input:focus {
+    background-image: url("Textures/pill_selected.png");
+}
+
+.aoc-form {
+    justify-content: flex-start;
+}
+
+.aoc-form__gap {
+    margin-top: 6px;
+}
+
+.aoc-form__row {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+/* ---------- lobby ---------- */
+
+.aoc-lobby__title {
+    font-size: 48px;
+    letter-spacing: 4px;
+    -unity-text-outline-width: 4px;
+    margin-bottom: 8px;
+}
+
+.aoc-lobby__meta {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.aoc-roster {
+    margin: 6px -12px 0 -12px;
+}
+
+.aoc-roster .aoc-serverrow {
+    width: 100%;
+    padding: 0 30px 0 28px;
+    margin-bottom: 8px;
+}
+
+.aoc-item__badge {
+    font-size: 30px;
+    letter-spacing: 2px;
+    margin-left: 16px;
+    -unity-text-align: middle-right;
+}
+
+.aoc-item__you {
+    font-size: 22px;
+    color: #BDBDBD;
+    margin-right: 10px;
+}
+
+.aoc-item__role {
+    font-size: 22px;
+    margin-right: 14px;
+}
+
+/* ---------- HUD ---------- */
+
+.aoc-hud {
+    left: 24px;
+    top: 24px;
+    width: 560px;
+    padding: 40px 56px;
+}
+
+.aoc-hud__title {
+    font-size: 32px;
+}
+
+.aoc-hud__wave {
+    margin-top: 16px;
+}
+
+.aoc-hud__text {
+    font-size: 26px;
+}
+
+.aoc-hud__coins {
+    margin-top: 16px;
+    color: #FFDB40;
+}
+
+.aoc-hud__upgrade {
+    color: #BFBFBF;
+}
+
+.aoc-hud__upgrade--ok {
+    color: #73FF73;
+}
+
+.aoc-bar {
+    height: 26px;
+    margin-top: 6px;
+    background-color: #120808;
+    border-width: 3px;
+    border-color: #000000;
+    border-radius: 4px;
+}
+
+.aoc-bar__fill {
+    height: 100%;
+    width: 100%;
+    background-color: #4A8DFF;
+}
+
+.aoc-crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+}
+
+.aoc-crosshair__h {
+    position: absolute;
+    left: -8px;
+    top: -1px;
+    width: 16px;
+    height: 2px;
+    background-color: #FFFFFF;
+}
+
+.aoc-crosshair__v {
+    position: absolute;
+    left: -1px;
+    top: -8px;
+    width: 2px;
+    height: 16px;
+    background-color: #FFFFFF;
+}
+
+/* ---------- koniec meczu ---------- */
+
+.aoc-endbox {
+    align-items: center;
+    justify-content: center;
+}
+
+.aoc-end__title {
+    font-size: 100px;
+    letter-spacing: 8px;
+    padding: 0 28px;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 7px;
+    margin-bottom: 4px;
+}
+
+.aoc-end__title--victory {
+    color: #FFFFFF;
+}
+
+.aoc-end__title--defeat {
+    color: #E8A0A0;
+}
+
+.aoc-end__detail {
+    font-size: 26px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+/* ---------- ustawienia (Figma: Settings_box, Volume_chess_bar) ---------- */
+
+.aoc-settings__title {
+    font-size: 40px;
+    letter-spacing: 4px;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 3px;
+    margin-bottom: 6px;
+}
+
+.aoc-settings__title--second {
+    margin-top: 8px;
+}
+
+.aoc-setrow {
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    margin-bottom: 4px;
+}
+
+.aoc-setrow__label {
+    width: 186px;
+    font-size: 32px;
+}
+
+.aoc-chessbar {
+    flex-direction: row;
+    flex-grow: 1;
+    height: 40px;
+}
+
+.aoc-chesssq {
+    width: 38px;
+    height: 38px;
+    border-width: 2px;
+    border-color: #000000;
+    background-color: #1C1C1C;
+}
+
+.aoc-chesssq--even {
+    background-color: #3A3A3A;
+}
+
+.aoc-chesssq--on {
+    background-color: #8C8C8C;
+}
+
+.aoc-chesssq--on.aoc-chesssq--even {
+    background-color: #EAEAEA;
+}
+
+/* ---------- pasek podgladu (tylko edytor, F1 pokazuje/ukrywa) ---------- */
+
+.aoc-devbar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: center;
+    padding: 4px;
+    background-color: rgba(0, 0, 0, 0.75);
+}
+
+.aoc-devbar__btn {
+    font-size: 20px;
+    background-color: #3A2222;
+    border-width: 2px;
+    border-color: #000000;
+    -unity-text-align: middle-center;
+    padding: 2px 14px;
+    margin: 0 4px;
+    min-height: 30px;
+}
+
+.aoc-devbar__btn:hover {
+    background-color: #5A3A3A;
+}
