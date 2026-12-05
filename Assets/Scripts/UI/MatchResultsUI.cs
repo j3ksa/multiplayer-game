@@ -111,10 +111,7 @@ namespace MultiplayerGame.UI
             GUILayout.Space(8);
             if (GUILayout.Button("Leave Session", GUILayout.Height(28)))
             {
-                if (LobbyUI.Instance != null)
-                {
-                    LobbyUI.Instance.LeaveLobby();
-                }
+                GameExitUtility.QuitToDesktop();
             }
         }
 

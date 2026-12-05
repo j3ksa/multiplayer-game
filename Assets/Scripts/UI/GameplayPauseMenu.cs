@@ -55,15 +55,7 @@ namespace MultiplayerGame.UI
 
             if (GUILayout.Button("Quit Game", GUILayout.Height(32)))
             {
-                SetPaused(false);
-                if (LobbyUI.Instance != null)
-                {
-                    LobbyUI.Instance.LeaveLobby();
-                }
-                else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
-                {
-                    NetworkManager.Singleton.Shutdown();
-                }
+                GameExitUtility.QuitToDesktop();
             }
 
             GUILayout.EndVertical();
