@@ -55,6 +55,11 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
+            if (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded)
+            {
+                return;
+            }
+
             if (characterController == null)
             {
                 characterController = GetComponent<CharacterController>();

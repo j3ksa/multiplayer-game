@@ -25,12 +25,16 @@ description: "Use when: you need the required player flow for host, join, lobby 
 
 **Lobby size:** 2 players max (`LobbyLimits`).
 
-## Planned (not fully implemented)
+## Match end (implemented)
 
-6. Optional `NetworkSceneManager` load to dedicated gameplay scene.
-7. Objective defeat / survival end condition.
-8. Result summary.
-9. Restart or return to lobby.
+- `CastleHealthManager` fires `OnCastleDefeated` at 0 HP; if all waves finish without defeat, `MatchEndController` picks winner by higher castle HP (draw if tied).
+- Host stops waves, despawns minions, replicates result via `MatchEndController` + `MatchResultsUI`.
+- Host: **Restart Match** (rematch in same scene) or **Return to Lobby** (reset ready except host).
+
+## Planned (optional)
+
+- Dedicated `NetworkSceneManager` load to separate gameplay scene (`loadSceneOnMatchStart`).
+- Separate map / “next level” selection.
 
 ## Lobby Expectations (current)
 
@@ -41,7 +45,7 @@ description: "Use when: you need the required player flow for host, join, lobby 
 ## Castle HP (MVP)
 
 - `CastleHealthManager` on `GameplaySystems`; minion reach at opponent gate reduces that castle’s HP (server).
-- End-of-match on zero HP **not yet implemented** (no summary UI).
+- Zero HP or all waves cleared → `MatchEndController` ends match and shows `MatchResultsUI`.
 
 ## End-of-Match (target)
 

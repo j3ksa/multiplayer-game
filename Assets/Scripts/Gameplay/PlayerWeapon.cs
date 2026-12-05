@@ -135,9 +135,25 @@ namespace MultiplayerGame.Gameplay
             coins.Value += amount;
         }
 
+        public void ResetEconomyForMatch()
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            coins.Value = 0;
+            bowLevel.Value = 1;
+        }
+
         private void Update()
         {
             if (!IsSpawned || (!IsOwner && !IsLocalPlayer))
+            {
+                return;
+            }
+
+            if (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded)
             {
                 return;
             }

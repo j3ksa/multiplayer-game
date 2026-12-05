@@ -216,6 +216,56 @@ namespace MultiplayerGame.Gameplay
             camera.gameObject.AddComponent(urpCameraType);
         }
 
+        public static void EnableLocalGameplayView(bool enabled)
+        {
+            if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClient == null)
+            {
+                return;
+            }
+
+            NetworkObject playerObject = NetworkManager.Singleton.LocalClient.PlayerObject;
+            if (playerObject == null)
+            {
+                return;
+            }
+
+            var presentation = playerObject.GetComponent<NetworkPlayerPresentation>();
+            if (presentation == null)
+            {
+                return;
+            }
+
+            presentation.SetGameplayViewActive(enabled);
+        }
+
+        public void SetGameplayViewActive(bool active)
+        {
+            if (active)
+            {
+                ApplyLocalView(IsOwner || IsLocalPlayer);
+            }
+            else
+            {
+                DisableLocalGameplayView();
+            }
+        }
+
+        private void DisableLocalGameplayView()
+        {
+            if (playerCamera != null)
+            {
+                playerCamera.enabled = false;
+            }
+
+            if (audioListener != null)
+            {
+                audioListener.enabled = false;
+            }
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
         private static void DisableOtherCameras(Camera keepEnabled)
         {
             var cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include);

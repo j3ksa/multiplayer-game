@@ -124,6 +124,21 @@ namespace MultiplayerGame.Gameplay
             wavesStarted = false;
         }
 
+        public void ResetForRematch()
+        {
+            StopWaves();
+            if (IsServer)
+            {
+                currentWaveIndex.Value = -1;
+                enemiesAliveInWave.Value = 0;
+            }
+        }
+
+        private bool IsMatchEnded()
+        {
+            return MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded;
+        }
+
         private IEnumerator WaveLoop()
         {
             var registry = TowerSpawnRegistry.Instance;
@@ -135,12 +150,21 @@ namespace MultiplayerGame.Gameplay
 
             for (int w = 0; w < totalWaves; w++)
             {
+                if (IsMatchEnded())
+                {
+                    yield break;
+                }
+
                 currentWaveIndex.Value = w;
                 int enemiesPerTeam = GetEnemiesPerTeamForWave(w);
                 int spawned = 0;
 
                 while (spawned < enemiesPerTeam)
                 {
+                    if (IsMatchEnded())
+                    {
+                        yield break;
+                    }
                     NetworkObject wavePrefab = SelectPrefabForWave(w);
                     SpawnEnemy(wavePrefab, registry, teamSlot: 0, localSpawnIndex: spawned);
                     SpawnEnemy(wavePrefab, registry, teamSlot: 1, localSpawnIndex: spawned);
@@ -151,6 +175,11 @@ namespace MultiplayerGame.Gameplay
 
                 while (CountAliveEnemies() > 0)
                 {
+                    if (IsMatchEnded())
+                    {
+                        yield break;
+                    }
+
                     enemiesAliveInWave.Value = CountAliveEnemies();
                     yield return new WaitForSeconds(0.5f);
                 }
@@ -163,6 +192,10 @@ namespace MultiplayerGame.Gameplay
             }
 
             Debug.Log("[WaveSpawner] All waves completed.");
+            if (MatchEndController.Instance != null)
+            {
+                MatchEndController.Instance.TryFinalizeAfterAllWavesServer();
+            }
         }
 
         private bool TryResolveEnemyPrefab()

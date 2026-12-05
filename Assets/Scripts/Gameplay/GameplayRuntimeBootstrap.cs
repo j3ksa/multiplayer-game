@@ -69,6 +69,8 @@ namespace MultiplayerGame.Gameplay
             var waveSpawner = GetOrAdd<WaveSpawner>(systems);
             GetOrAdd<GameplayHUD>(systems);
             GetOrAdd<CastleHealthManager>(systems);
+            GetOrAdd<MatchEndController>(systems);
+            GetOrAdd<MatchResultsUI>(systems);
 
             waveSpawner.ConfigureEnemyPrefab(enemyPrefab);
             EnsureSpawnRegistry();

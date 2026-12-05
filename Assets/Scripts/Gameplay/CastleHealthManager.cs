@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -26,6 +27,8 @@ namespace MultiplayerGame.Gameplay
         public int MaxCastleHealth => maxCastleHealth;
         public int DamagePerMinionReach => damagePerMinionReach;
 
+        public event Action<int> OnCastleDefeated;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -50,6 +53,11 @@ namespace MultiplayerGame.Gameplay
         public void RegisterMinionReachedCastle(int minionTeamSlot, int damageOverride = -1)
         {
             if (!IsServer)
+            {
+                return;
+            }
+
+            if (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded)
             {
                 return;
             }
@@ -94,11 +102,21 @@ namespace MultiplayerGame.Gameplay
 
             if (castleIndex == 0)
             {
-                blueCastleHealth.Value = Mathf.Max(0, blueCastleHealth.Value - amount);
+                int before = blueCastleHealth.Value;
+                blueCastleHealth.Value = Mathf.Max(0, before - amount);
+                if (before > 0 && blueCastleHealth.Value <= 0)
+                {
+                    OnCastleDefeated?.Invoke(0);
+                }
             }
             else
             {
-                redCastleHealth.Value = Mathf.Max(0, redCastleHealth.Value - amount);
+                int before = redCastleHealth.Value;
+                redCastleHealth.Value = Mathf.Max(0, before - amount);
+                if (before > 0 && redCastleHealth.Value <= 0)
+                {
+                    OnCastleDefeated?.Invoke(1);
+                }
             }
         }
     }

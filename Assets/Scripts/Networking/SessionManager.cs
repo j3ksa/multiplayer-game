@@ -45,6 +45,7 @@ namespace MultiplayerGame.Networking
         public event Action<bool> OnAllPlayersReadyStatusChanged;
         public event Action OnMatchStarted;
         public event Action OnGameplayBegan;
+        public event Action OnReturnedToLobby;
 
         [Header("Match Start")]
         [SerializeField] private bool loadSceneOnMatchStart;
@@ -306,6 +307,9 @@ namespace MultiplayerGame.Networking
                 return;
             }
 
+            var matchEnd = GetComponent<MultiplayerGame.Gameplay.MatchEndController>();
+            matchEnd?.ResetMatchEndStateServer();
+
             IsMatchStarted = true;
             OnMatchStarted?.Invoke();
 
@@ -316,6 +320,43 @@ namespace MultiplayerGame.Networking
             }
 
             BeginGameplayClientRpc();
+        }
+
+        /// <summary>
+        /// Host-only: leave gameplay phase and return connected players to the ready lobby.
+        /// </summary>
+        public void ReturnToLobbyFromHost()
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            ResetReadyStatesForLobby();
+            IsMatchStarted = false;
+
+            var matchEnd = GetComponent<MultiplayerGame.Gameplay.MatchEndController>();
+            matchEnd?.ResetMatchEndStateServer();
+
+            ReturnToLobbyClientRpc();
+        }
+
+        private void ResetReadyStatesForLobby()
+        {
+            for (int i = 0; i < players.Count; i++)
+            {
+                PlayerData player = players[i];
+                player.IsReady = player.IsHost;
+                players[i] = player;
+            }
+        }
+
+        [ClientRpc]
+        private void ReturnToLobbyClientRpc()
+        {
+            IsMatchStarted = false;
+            Debug.Log("[SessionManager] Returned to lobby.");
+            OnReturnedToLobby?.Invoke();
         }
 
         [ClientRpc]

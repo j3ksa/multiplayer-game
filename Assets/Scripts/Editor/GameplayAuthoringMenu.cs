@@ -166,6 +166,8 @@ namespace MultiplayerGame.Editor
             var waveSpawner = GetOrAdd<WaveSpawner>(systems);
             GetOrAdd<GameplayHUD>(systems);
             GetOrAdd<CastleHealthManager>(systems);
+            GetOrAdd<MatchEndController>(systems);
+            GetOrAdd<MatchResultsUI>(systems);
 
             var waveSo = new SerializedObject(waveSpawner);
             waveSo.FindProperty("enemyPrefab").objectReferenceValue = enemyPrefab;

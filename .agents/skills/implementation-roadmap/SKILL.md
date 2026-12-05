@@ -36,14 +36,14 @@ description: "Use when: you need the planned implementation phases, high-level d
 - [x] Enemy health replication (`NetworkVariable`).
 - [x] Castle HP when minions reach gate (`CastleHealthManager`); IMGUI wave/HP HUD (`GameplayHUD`).
 - [x] 2-player lobby cap and team color coding (players, castles, minions).
-- [ ] End match when castle HP = 0 (win/loss flow).
+- [x] End match when castle HP = 0 (win/loss flow) + wave survival tie-break (`MatchEndController`).
 - [ ] Tower placement validation.
 - [ ] Canvas/TMP gameplay HUD (replace or augment IMGUI).
 
-## Phase 4 (Not started)
+## Phase 4 (Partial)
 
-- [ ] End-of-match result summary.
-- [ ] Restart, next level, and return-to-lobby flow.
+- [x] End-of-match result summary (`MatchResultsUI`).
+- [x] Restart and return-to-lobby flow (host); rematch same arena only (no separate next-level map).
 - [ ] Network stress testing: latency simulation, disconnect handling, and state recovery.
 
 ## Supporting work completed

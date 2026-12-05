@@ -36,6 +36,7 @@ namespace MultiplayerGame.Gameplay
             {
                 sessionManager.OnMatchStarted += HandleMatchStarted;
                 sessionManager.OnGameplayBegan += HandleGameplayBegan;
+                sessionManager.OnReturnedToLobby += HandleReturnedToLobby;
             }
         }
 
@@ -53,6 +54,45 @@ namespace MultiplayerGame.Gameplay
             {
                 sessionManager.OnMatchStarted -= HandleMatchStarted;
                 sessionManager.OnGameplayBegan -= HandleGameplayBegan;
+                sessionManager.OnReturnedToLobby -= HandleReturnedToLobby;
+            }
+        }
+
+        public void RunRematchFromHost()
+        {
+            hostGameplayStarted = false;
+            StartHostGameplay();
+        }
+
+        public void PrepareReturnToLobby()
+        {
+            if (IsServer)
+            {
+                hostGameplayStarted = false;
+            }
+        }
+
+        private void HandleReturnedToLobby()
+        {
+            gameplayStartedLocally = false;
+            hostGameplayStarted = false;
+            ReEnableSceneMainCamera();
+            NetworkPlayerPresentation.EnableLocalGameplayView(false);
+
+            if (disableOnMatchStart != null)
+            {
+                for (int i = 0; i < disableOnMatchStart.Length; i++)
+                {
+                    if (disableOnMatchStart[i] != null)
+                    {
+                        disableOnMatchStart[i].SetActive(true);
+                    }
+                }
+            }
+
+            if (LobbyUI.Instance != null)
+            {
+                LobbyUI.Instance.ShowLobbyAfterMatch();
             }
         }
 
@@ -131,6 +171,33 @@ namespace MultiplayerGame.Gameplay
             if (listener != null)
             {
                 listener.enabled = false;
+            }
+        }
+
+        private static void ReEnableSceneMainCamera()
+        {
+            var cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include);
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                Camera cam = cameras[i];
+                if (cam == null || cam.GetComponentInParent<NetworkObject>() != null)
+                {
+                    continue;
+                }
+
+                cam.enabled = true;
+                AudioListener listener = cam.GetComponent<AudioListener>();
+                if (listener != null)
+                {
+                    listener.enabled = true;
+                }
+
+                if (cam.CompareTag("MainCamera"))
+                {
+                    cam.tag = "MainCamera";
+                }
+
+                break;
             }
         }
 

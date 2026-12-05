@@ -105,7 +105,8 @@ namespace MultiplayerGame.UI
             bool isOnlineInLobby = !forceHideLobby
                 && NetworkManager.Singleton != null
                 && (NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer)
-                && (SessionManager.Instance == null || !SessionManager.Instance.IsMatchStarted);
+                && (SessionManager.Instance == null || !SessionManager.Instance.IsMatchStarted)
+                && (MatchEndController.Instance == null || !MatchEndController.Instance.IsMatchEnded);
 
             if (lobbyCanvasPanel != null)
             {
@@ -283,7 +284,9 @@ namespace MultiplayerGame.UI
                 return;
             }
 
-            if (forceHideLobby || (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted))
+            if (forceHideLobby
+                || (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted)
+                || (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded))
             {
                 return;
             }
@@ -458,6 +461,13 @@ namespace MultiplayerGame.UI
             {
                 lobbyCanvasPanel.SetActive(false);
             }
+        }
+
+        public void ShowLobbyAfterMatch()
+        {
+            forceHideLobby = false;
+            SetStatus("Match ended. Ready up when you want to play again.");
+            RefreshCustomUI();
         }
 
         public void LeaveLobby()

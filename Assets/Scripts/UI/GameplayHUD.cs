@@ -30,6 +30,11 @@ namespace MultiplayerGame.UI
                 return;
             }
 
+            if (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded)
+            {
+                return;
+            }
+
             if (NetworkManager.Singleton == null)
             {
                 return;

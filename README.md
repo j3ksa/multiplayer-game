@@ -20,6 +20,7 @@ Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 
 3. Upewnij się, że w **Edit → Project Settings → Player → Active Input Handling** ustawiona jest opcja **Both**.
 4. Naciśnij **Play**, aby uruchomić ekran łączenia (Connection HUD).
 5. Jeden gracz zakłada pokój (**Host**), drugi dołącza (**Client**), obaj potwierdzają gotowość w lobby, po czym host rozpoczyna mecz (**Start Match**).
+6. Mecz kończy się, gdy HP jednego zamku spadnie do zera (lub po ukończeniu wszystkich fal — wygrywa zamek z wyższym HP). Pojawia się ekran wyników; host może **zrestartować mecz** na tej samej mapie lub **wrócić do lobby** (ponowne ready + Start Match).
 
 ### 2. Tryby połączenia multiplayer
 - **Unity Relay (gra przez internet bez przekierowania portów):**
@@ -67,7 +68,8 @@ Wszystkie elementy projektu — kod źródłowy, systemy rozgrywki i sieci, mode
 
 - **Kacper Przerwa** (`KacperX852`)
   - Wszystkie modele 3D otoczenia i postaci: zamki obu drużyn oraz modele przeciwników (figury szachowe).
-  - Implementacja systemów rozgrywki: system fal i zróżnicowane typy przeciwników (`WaveSpawner`, konfiguracja i generowanie prefabów figur szachowych, paski życia nad przeciwnikami, kolorystyka drużyn, balans wytrzymałości zamków i jednostek), system monet za pokonywanie przeciwników oraz mechanika ulepszania łuku pod klawiszem `E`.
+  - Konfiguracja i generowanie prefabów figur szachowych, paski życia nad przeciwnikami, dopracowanie kolorystyki drużyn w assetach, balans wytrzymałości zamków i jednostek, system monet za pokonywanie przeciwników oraz mechanika ulepszania łuku pod klawiszem `E`.
 
 - **Łukasz Jęksa** (`j3ksa`)
   - Architektura i implementacja systemu sieciowego (Netcode for GameObjects): `NetworkBootstrap`, `SessionManager`, obsługa połączeń Unity Relay, Direct IP oraz `LANDiscoveryManager`, synchronizacja sesji, spawnowanie graczy oraz pozostała infrastruktura sieciowa i narzędzia edytorowe projektu.
+  - System fal i typów przeciwników w rozgrywce (`WaveSpawner`, dual-lane, eskalacja fal), kolorystyka drużyn w runtime (`TeamVisualUtility`, wizualizacja zamków, graczy i minionów), końcówka meczu (wyniki, restart, powrót do lobby).
