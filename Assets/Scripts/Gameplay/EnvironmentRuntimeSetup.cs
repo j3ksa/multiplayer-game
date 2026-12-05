@@ -123,6 +123,11 @@ namespace MultiplayerGame.Gameplay
                     continue;
                 }
 
+                if (filter.GetComponentInParent<SceneBackdropMarker>() != null)
+                {
+                    continue;
+                }
+
                 var collider = filter.gameObject.AddComponent<MeshCollider>();
                 collider.sharedMesh = filter.sharedMesh;
             }
