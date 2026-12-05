@@ -93,15 +93,11 @@ namespace MultiplayerGame.UI
         private static void SetPaused(bool paused)
         {
             GameplayPauseState.SetPaused(paused);
-            if (paused)
+            Cursor.lockState = paused ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = paused;
+
+            if (!paused && SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted)
             {
-                NetworkPlayerPresentation.EnableLocalGameplayView(false);
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-            else if (SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted)
-            {
-                NetworkPlayerPresentation.EnableLocalGameplayView(true);
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }

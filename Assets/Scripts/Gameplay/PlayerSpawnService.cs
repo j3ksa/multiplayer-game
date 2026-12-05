@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MultiplayerGame.Networking;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -14,6 +15,36 @@ namespace MultiplayerGame.Gameplay
         public static void Reset()
         {
             spawnedClientIds.Clear();
+        }
+
+        public static void TeleportAllConnectedPlayersToTeamRooftops()
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
+            {
+                return;
+            }
+
+            foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+            {
+                if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var client)
+                    || client.PlayerObject == null)
+                {
+                    continue;
+                }
+
+                int teamSlot = SessionRosterUtility.GetTeamSlotForClient(clientId);
+                if (teamSlot < 0)
+                {
+                    teamSlot = 0;
+                }
+
+                if (!TeamVisualUtility.TryGetTeamRooftopSpawnPose(teamSlot, out Vector3 position, out Quaternion rotation))
+                {
+                    continue;
+                }
+
+                PlaceExistingPlayer(client.PlayerObject, position, rotation);
+            }
         }
 
         public static void SpawnAllConnectedPlayers()
@@ -46,9 +77,22 @@ namespace MultiplayerGame.Gameplay
                     continue;
                 }
 
-                Transform spawn = registry.GetPlayerSpawnPoint(clientId);
-                Vector3 position = spawn.position;
-                Quaternion rotation = spawn.rotation;
+                int teamSlot = SessionRosterUtility.GetTeamSlotForClient(clientId);
+                if (teamSlot < 0)
+                {
+                    teamSlot = 0;
+                }
+
+                Vector3 position;
+                Quaternion rotation;
+                if (!TeamVisualUtility.TryGetTeamRooftopSpawnPose(teamSlot, out position, out rotation))
+                {
+                    Transform spawn = registry.GetPlayerSpawnPoint(clientId);
+                    position = spawn.position;
+                    rotation = spawn.rotation;
+                }
+
+                Debug.Log($"[PlayerSpawnService] Spawn pose for client {clientId} team={teamSlot} at {position}");
 
                 if (NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var client)
                     && client.PlayerObject != null)

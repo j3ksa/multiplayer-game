@@ -581,7 +581,7 @@ namespace MultiplayerGame.UI
             GUILayout.EndHorizontal();
 
             GUILayout.Space(4);
-            GUILayout.Label($"Players per lobby: {LobbyLimits.MaxPlayers} (fixed)");
+            GUILayout.Label($"Players per lobby: {LobbyLimits.MaxPlayers}");
 
             if (hostMode == HostMode.DirectIP)
             {

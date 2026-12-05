@@ -135,6 +135,35 @@ namespace MultiplayerGame.Gameplay
             return null;
         }
 
+        public static bool TryGetTeamRooftopSpawnPose(int teamSlot, out Vector3 position, out Quaternion rotation)
+        {
+            Transform blueCastle = FindCastleRoot(BlueTeamCastleName);
+            Transform redCastle = FindCastleRoot(RedTeamCastleName);
+            Transform ownCastle = teamSlot == 0 ? blueCastle : redCastle;
+            Transform opponentCastle = teamSlot == 0 ? redCastle : blueCastle;
+
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+
+            if (ownCastle == null)
+            {
+                return false;
+            }
+
+            Transform tower = FindFpsTowerUnderCastle(ownCastle);
+            if (tower == null)
+            {
+                position = ownCastle.position + Vector3.up * 19.85f;
+            }
+            else
+            {
+                position = GetTowerRooftopSpawnPosition(tower);
+            }
+
+            rotation = GetRooftopSpawnRotation(ownCastle, opponentCastle);
+            return true;
+        }
+
         public static Vector3 GetTowerRooftopSpawnPosition(Transform towerRoot, float fallbackHeightAboveRoot = 19.85f)
         {
             if (towerRoot == null)
@@ -142,35 +171,70 @@ namespace MultiplayerGame.Gameplay
                 return Vector3.zero;
             }
 
-            Renderer[] renderers = towerRoot.GetComponentsInChildren<Renderer>(true);
             Vector3 rooftop = towerRoot.position + Vector3.up * fallbackHeightAboveRoot;
-            if (renderers.Length > 0)
+            if (TryGetTowerWorldBounds(towerRoot, out Bounds bounds))
             {
-                Bounds bounds = renderers[0].bounds;
-                for (int i = 1; i < renderers.Length; i++)
+                rooftop = new Vector3(bounds.center.x, bounds.max.y + 0.15f, bounds.center.z);
+            }
+
+            return SnapToWalkableSurface(rooftop, towerRoot);
+        }
+
+        private static bool TryGetTowerWorldBounds(Transform towerRoot, out Bounds bounds)
+        {
+            Collider[] colliders = towerRoot.GetComponentsInChildren<Collider>(true);
+            if (colliders.Length > 0)
+            {
+                bounds = colliders[0].bounds;
+                for (int i = 1; i < colliders.Length; i++)
                 {
-                    if (renderers[i] != null)
+                    if (colliders[i] != null && !colliders[i].isTrigger)
                     {
-                        bounds.Encapsulate(renderers[i].bounds);
+                        bounds.Encapsulate(colliders[i].bounds);
                     }
                 }
 
-                rooftop = new Vector3(bounds.center.x, bounds.max.y + 0.35f, bounds.center.z);
+                return true;
             }
 
-            return SnapToWalkableSurface(rooftop);
+            Renderer[] renderers = towerRoot.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+            {
+                bounds = default;
+                return false;
+            }
+
+            bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return true;
         }
 
-        private static Vector3 SnapToWalkableSurface(Vector3 rooftopCandidate)
+        private static Vector3 SnapToWalkableSurface(Vector3 rooftopCandidate, Transform towerRoot)
         {
-            Vector3 rayOrigin = rooftopCandidate + Vector3.up * 4f;
-            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 12f, Physics.DefaultRaycastLayers,
+            Vector3 rayOrigin = rooftopCandidate + Vector3.up * 6f;
+            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 20f, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore))
             {
-                return hit.point + Vector3.up * 0.25f;
+                if (towerRoot == null || hit.collider != null && hit.collider.transform.IsChildOf(towerRoot))
+                {
+                    return hit.point + Vector3.up * 0.35f;
+                }
             }
 
-            return rooftopCandidate;
+            if (Physics.Raycast(rooftopCandidate + Vector3.up * 2f, Vector3.down, out RaycastHit nearHit, 8f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                return nearHit.point + Vector3.up * 0.35f;
+            }
+
+            return rooftopCandidate + Vector3.up * 0.2f;
         }
 
         public static Quaternion GetRooftopSpawnRotation(Transform ownCastleRoot, Transform opponentCastleRoot)

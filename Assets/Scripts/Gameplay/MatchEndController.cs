@@ -228,6 +228,7 @@ namespace MultiplayerGame.Gameplay
             else
             {
                 PlayerSpawnService.SpawnAllConnectedPlayers();
+                PlayerSpawnService.TeleportAllConnectedPlayersToTeamRooftops();
                 waveSpawner?.StartMatchWaves();
             }
 

@@ -180,8 +180,8 @@ namespace MultiplayerGame.Networking
                 playerName = approvedName;
             }
 
-            // Host is automatically marked ready
-            PlayerData newPlayer = new PlayerData(clientId, playerName, isReady: isHost, isHost: isHost);
+            byte teamSlot = isHost ? (byte)0 : (byte)1;
+            PlayerData newPlayer = new PlayerData(clientId, playerName, isReady: isHost, isHost: isHost, teamSlot: teamSlot);
             players.Add(newPlayer);
             Debug.Log($"[SessionManager] Registered player: {newPlayer}");
 
@@ -266,6 +266,66 @@ namespace MultiplayerGame.Networking
                 updated.PlayerName = new FixedString64Bytes(newName.Trim());
                 players[i] = updated;
                 Debug.Log($"[SessionManager] Updated name for client {clientId}: {updated.PlayerName}");
+                return;
+            }
+        }
+
+        public void UpdateLocalTeamPreference(byte teamSlot)
+        {
+            if (NetworkManager.Singleton == null)
+            {
+                return;
+            }
+
+            byte normalized = (byte)(teamSlot > 0 ? 1 : 0);
+            if (IsServer)
+            {
+                ApplyTeamPreference(NetworkManager.Singleton.LocalClientId, normalized);
+            }
+            else
+            {
+                SetPreferredTeamSlotRpc(normalized);
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SetPreferredTeamSlotRpc(byte teamSlot, RpcParams rpcParams = default)
+        {
+            ApplyTeamPreference(rpcParams.Receive.SenderClientId, (byte)(teamSlot > 0 ? 1 : 0));
+        }
+
+        private void ApplyTeamPreference(ulong clientId, byte requestedSlot)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            requestedSlot = (byte)(requestedSlot > 0 ? 1 : 0);
+
+            if (players.Count == 2)
+            {
+                for (int i = 0; i < players.Count; i++)
+                {
+                    PlayerData player = players[i];
+                    player.TeamSlot = player.ClientId == clientId ? requestedSlot : (byte)(1 - requestedSlot);
+                    players[i] = player;
+                }
+
+                Debug.Log($"[SessionManager] Team prefs updated. Requested slot {requestedSlot} for client {clientId}.");
+                return;
+            }
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i].ClientId != clientId)
+                {
+                    continue;
+                }
+
+                PlayerData solo = players[i];
+                solo.TeamSlot = requestedSlot;
+                players[i] = solo;
                 return;
             }
         }

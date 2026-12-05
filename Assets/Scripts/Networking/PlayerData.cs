@@ -13,13 +13,15 @@ namespace MultiplayerGame.Networking
         public FixedString64Bytes PlayerName;
         public bool IsReady;
         public bool IsHost;
+        public byte TeamSlot;
 
-        public PlayerData(ulong clientId, string playerName, bool isReady = false, bool isHost = false)
+        public PlayerData(ulong clientId, string playerName, bool isReady = false, bool isHost = false, byte teamSlot = 0)
         {
             ClientId = clientId;
             PlayerName = new FixedString64Bytes(playerName);
             IsReady = isReady;
             IsHost = isHost;
+            TeamSlot = teamSlot;
         }
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -28,6 +30,7 @@ namespace MultiplayerGame.Networking
             serializer.SerializeValue(ref PlayerName);
             serializer.SerializeValue(ref IsReady);
             serializer.SerializeValue(ref IsHost);
+            serializer.SerializeValue(ref TeamSlot);
         }
 
         public bool Equals(PlayerData other)
@@ -35,7 +38,8 @@ namespace MultiplayerGame.Networking
             return ClientId == other.ClientId &&
                    PlayerName.Equals(other.PlayerName) &&
                    IsReady == other.IsReady &&
-                   IsHost == other.IsHost;
+                   IsHost == other.IsHost &&
+                   TeamSlot == other.TeamSlot;
         }
 
         public override bool Equals(object obj)
@@ -45,12 +49,12 @@ namespace MultiplayerGame.Networking
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(ClientId, PlayerName, IsReady, IsHost);
+            return HashCode.Combine(ClientId, PlayerName, IsReady, IsHost, TeamSlot);
         }
 
         public override string ToString()
         {
-            return $"Player [{ClientId}] '{PlayerName}' (Ready: {IsReady}, Host: {IsHost})";
+            return $"Player [{ClientId}] '{PlayerName}' (Ready: {IsReady}, Host: {IsHost}, Team: {TeamSlot})";
         }
     }
 }

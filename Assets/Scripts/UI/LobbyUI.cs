@@ -359,6 +359,41 @@ namespace MultiplayerGame.UI
             ImGuiUi.EndOpaqueWindowArea();
         }
 
+        private void DrawTeamSelectionFallback()
+        {
+            if (SessionManager.Instance == null || NetworkManager.Singleton == null)
+            {
+                return;
+            }
+
+            int localSlot = SessionRosterUtility.GetLocalTeamSlot();
+            GUILayout.BeginHorizontal("box");
+            ImGuiUi.LabelBold("Your team:");
+            GUILayout.Space(8);
+
+            Color prevBg = GUI.backgroundColor;
+            GUI.backgroundColor = localSlot == 0
+                ? new Color(0.35f, 0.6f, 1f)
+                : new Color(0.25f, 0.25f, 0.3f);
+            if (GUILayout.Button("Blue Castle", GUILayout.Height(26)))
+            {
+                SessionManager.Instance.UpdateLocalTeamPreference(0);
+            }
+
+            GUI.backgroundColor = localSlot == 1
+                ? new Color(1f, 0.35f, 0.3f)
+                : new Color(0.25f, 0.25f, 0.3f);
+            if (GUILayout.Button("Red Castle", GUILayout.Height(26)))
+            {
+                SessionManager.Instance.UpdateLocalTeamPreference(1);
+            }
+
+            GUI.backgroundColor = prevBg;
+            GUILayout.FlexibleSpace();
+            ImGuiUi.LabelMuted("With 2 players, the other slot is assigned automatically.");
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawFallbackLobbyContent()
         {
             if (SessionManager.Instance == null)
@@ -407,6 +442,8 @@ namespace MultiplayerGame.UI
 
             GUILayout.EndHorizontal();
 
+            DrawTeamSelectionFallback();
+
             GUILayout.Space(8);
             ImGuiUi.LabelBold("Connected Players:");
 
@@ -424,10 +461,11 @@ namespace MultiplayerGame.UI
 
                 GUILayout.BeginHorizontal("box");
 
-                Color teamColor = NetworkPlayerPresentation.GetTeamColor(i);
+                int teamSlot = p.TeamSlot > 0 ? 1 : 0;
+                Color teamColor = NetworkPlayerPresentation.GetTeamColor(teamSlot);
                 GUILayout.Label($"{(isLocal ? "(YOU) " : string.Empty)}", GUILayout.Width(48));
                 ImGuiUi.LabelColored(p.IsHost ? "[HOST]" : "[PLAYER]", teamColor, GUILayout.Width(64));
-                ImGuiUi.LabelColored(p.PlayerName.ToString(), teamColor, GUILayout.Width(150));
+                ImGuiUi.LabelColored($"{p.PlayerName} ({SessionRosterUtility.GetTeamLabel(teamSlot)})", teamColor, GUILayout.Width(190));
 
                 GUILayout.FlexibleSpace();
 

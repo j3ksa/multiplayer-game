@@ -29,11 +29,12 @@ namespace MultiplayerGame.UI
         /// </summary>
         public void Setup(PlayerData player, bool isLocalPlayer, int rosterIndex = 0)
         {
-            Color teamColor = NetworkPlayerPresentation.GetTeamColor(rosterIndex);
+            int teamSlot = player.TeamSlot > 0 ? 1 : 0;
+            Color teamColor = NetworkPlayerPresentation.GetTeamColor(teamSlot);
 
             if (playerNameText != null)
             {
-                playerNameText.text = player.PlayerName.ToString();
+                playerNameText.text = $"{player.PlayerName} ({SessionRosterUtility.GetTeamLabel(teamSlot)})";
                 playerNameText.color = teamColor;
             }
 

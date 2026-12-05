@@ -3,7 +3,7 @@ using Unity.Netcode;
 namespace MultiplayerGame.Networking
 {
     /// <summary>
-    /// Maps connected clients to roster spawn slots (0 = blue / host, 1 = red / client).
+    /// Maps connected clients to team spawn slots (0 = blue castle roof, 1 = red castle roof).
     /// </summary>
     public static class SessionRosterUtility
     {
@@ -22,10 +22,15 @@ namespace MultiplayerGame.Networking
                     continue;
                 }
 
-                return player.IsHost ? 0 : 1;
+                return player.TeamSlot > 0 ? 1 : 0;
             }
 
             return -1;
+        }
+
+        public static string GetTeamLabel(int teamSlot)
+        {
+            return teamSlot == 0 ? "Blue" : "Red";
         }
 
         public static int GetLocalTeamSlot()
