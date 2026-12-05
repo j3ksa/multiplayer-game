@@ -89,6 +89,7 @@ namespace MultiplayerGame.UI
         private bool isConnecting = false;
         private string activeJoinCode = "";
         private bool forceHideMenu;
+        private float serverListRefreshUntil;
 
         private LobbyUI lobbyUI;
         private readonly List<GameObject> spawnedServerEntries = new List<GameObject>();
@@ -102,6 +103,7 @@ namespace MultiplayerGame.UI
             }
 
             Instance = this;
+            ImGuiUi.EnsureCanvasOpacity(menuCanvasPanel);
 
             playerNameInput = PlayerPrefs.GetString("Multiplayer_PlayerName", $"Player_{UnityEngine.Random.Range(100, 999)}");
             hostLobbyName = $"{playerNameInput}'s Match";
@@ -155,6 +157,20 @@ namespace MultiplayerGame.UI
 
         private void Update()
         {
+            if (serverListRefreshUntil > 0f && Time.unscaledTime >= serverListRefreshUntil)
+            {
+                serverListRefreshUntil = 0f;
+                if (activeTab == MenuTab.ServerList && statusMessage == "Refreshing server list...")
+                {
+                    int count = LANDiscoveryManager.Instance != null
+                        ? LANDiscoveryManager.Instance.GetActiveServers().Count
+                        : 0;
+                    SetStatus(count > 0
+                        ? $"{count} game(s) found on local network."
+                        : "Scan finished. No LAN games found (Relay over internet still needs a join code).");
+                }
+            }
+
             bool matchActive = SessionManager.Instance != null && SessionManager.Instance.IsMatchStarted;
             bool isOffline = !forceHideMenu && !matchActive
                 && (NetworkManager.Singleton == null || (!NetworkManager.Singleton.IsClient && !NetworkManager.Singleton.IsServer));
@@ -217,11 +233,24 @@ namespace MultiplayerGame.UI
 
         public void OnPlayerNameInputChanged(string newName)
         {
-            if (!string.IsNullOrWhiteSpace(newName))
+            if (string.IsNullOrWhiteSpace(newName))
             {
-                playerNameInput = newName.Trim();
-                PlayerPrefs.SetString("Multiplayer_PlayerName", playerNameInput);
-                PlayerPrefs.Save();
+                return;
+            }
+
+            playerNameInput = newName.Trim();
+            PlayerPrefs.SetString("Multiplayer_PlayerName", playerNameInput);
+            PlayerPrefs.Save();
+
+            if (NetworkBootstrap.Instance != null)
+            {
+                NetworkBootstrap.Instance.UpdateLocalDisplayName(playerNameInput);
+            }
+
+            if (SessionManager.Instance != null && NetworkManager.Singleton != null
+                && (NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer))
+            {
+                SessionManager.Instance.UpdateLocalPlayerDisplayName(playerNameInput);
             }
         }
 
@@ -252,7 +281,30 @@ namespace MultiplayerGame.UI
 
         private void HandleServerListUpdated()
         {
-            if (serverListContainer == null || serverEntryPrefab == null) return;
+            var servers = LANDiscoveryManager.Instance?.GetActiveServers();
+            int count = servers?.Count ?? 0;
+            serverListRefreshUntil = 0f;
+
+            if (activeTab == MenuTab.ServerList && !isConnecting)
+            {
+                if (count > 0)
+                {
+                    SetStatus($"{count} game(s) found on local network.");
+                }
+                else if (!string.IsNullOrEmpty(LANDiscoveryManager.Instance?.LastListenerError))
+                {
+                    SetStatus($"LAN browser unavailable: {LANDiscoveryManager.Instance.LastListenerError}");
+                }
+                else
+                {
+                    SetStatus("No LAN games found. Relay hosts on other networks need a join code.");
+                }
+            }
+
+            if (serverListContainer == null || serverEntryPrefab == null)
+            {
+                return;
+            }
 
             // Clear previous items
             for (int i = 0; i < spawnedServerEntries.Count; i++)
@@ -261,8 +313,10 @@ namespace MultiplayerGame.UI
             }
             spawnedServerEntries.Clear();
 
-            var servers = LANDiscoveryManager.Instance?.GetActiveServers();
-            if (servers == null) return;
+            if (servers == null)
+            {
+                return;
+            }
 
             if (serverCountText != null)
             {
@@ -290,6 +344,7 @@ namespace MultiplayerGame.UI
         public void OnRefreshServerListClicked()
         {
             SetStatus("Refreshing server list...");
+            serverListRefreshUntil = Time.unscaledTime + 5f;
             LANDiscoveryManager.Instance?.ClearServers();
             LANDiscoveryManager.Instance?.StartListening();
         }
@@ -376,7 +431,8 @@ namespace MultiplayerGame.UI
             float y = (Screen.height - height) * 0.5f;
             Rect windowRect = new Rect(Mathf.Max(10, x), Mathf.Max(10, y), width, height);
 
-            GUILayout.BeginArea(windowRect, "Multiplayer Match Browser", GUI.skin.window);
+            ImGuiUi.DrawScreenDim(0.35f);
+            ImGuiUi.BeginOpaqueWindowArea(windowRect, "Multiplayer Match Browser");
 
             GUILayout.BeginHorizontal("box");
             GUILayout.Label("Player Name:", GUILayout.Width(85));
@@ -427,13 +483,17 @@ namespace MultiplayerGame.UI
                 GUI.color = Color.white;
             }
 
-            GUILayout.EndArea();
+            ImGuiUi.EndOpaqueWindowArea();
         }
 
         private void DrawFallbackServerListTab()
         {
             GUILayout.BeginHorizontal();
             ImGuiUi.LabelBold("Available Games on Local Network / VPN:");
+            if (!string.IsNullOrEmpty(LANDiscoveryManager.Instance?.LastListenerError))
+            {
+                ImGuiUi.LabelMuted($"Listener error: {LANDiscoveryManager.Instance.LastListenerError}");
+            }
             GUILayout.FlexibleSpace();
 
             if (GUILayout.Button("Refresh / Scan", GUILayout.Width(110), GUILayout.Height(24)))
@@ -789,11 +849,12 @@ namespace MultiplayerGame.UI
                     SessionManager.Instance.SetLobbyName(hostLobbyName);
                 }
 
+                string advertiseAddress = LANDiscoveryManager.GetPreferredLanIPv4();
                 LANDiscoveryManager.Instance?.StartBroadcasting(
                     hostLobbyName,
                     playerNameInput,
                     "DirectIP",
-                    "127.0.0.1",
+                    advertiseAddress,
                     port,
                     1,
                     LobbyLimits.MaxPlayers

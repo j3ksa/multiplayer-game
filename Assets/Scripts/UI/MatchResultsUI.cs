@@ -27,7 +27,8 @@ namespace MultiplayerGame.UI
 
             float x = (Screen.width - windowWidth) * 0.5f;
             float y = (Screen.height - windowHeight) * 0.5f;
-            GUILayout.BeginArea(new Rect(x, y, windowWidth, windowHeight), "Match Results", GUI.skin.window);
+            ImGuiUi.DrawScreenDim(0.55f);
+            ImGuiUi.BeginOpaqueWindowArea(new Rect(x, y, windowWidth, windowHeight), "Match Results");
             GUILayout.BeginVertical();
 
             DrawOutcomeHeader();
@@ -37,13 +38,13 @@ namespace MultiplayerGame.UI
             DrawActions();
 
             GUILayout.EndVertical();
-            GUILayout.EndArea();
+            ImGuiUi.EndOpaqueWindowArea();
         }
 
         private void DrawOutcomeHeader()
         {
             MatchEndController end = MatchEndController.Instance;
-            int localSlot = ResolveLocalTeamSlot();
+            int localSlot = SessionRosterUtility.GetLocalTeamSlot();
             byte winner = end.WinningTeamSlot;
 
             if (winner == MatchEndController.DrawTeamSlot)
@@ -115,25 +116,6 @@ namespace MultiplayerGame.UI
                     LobbyUI.Instance.LeaveLobby();
                 }
             }
-        }
-
-        private static int ResolveLocalTeamSlot()
-        {
-            if (SessionManager.Instance == null || NetworkManager.Singleton == null)
-            {
-                return 0;
-            }
-
-            ulong localId = NetworkManager.Singleton.LocalClientId;
-            for (int i = 0; i < SessionManager.Instance.Players.Count; i++)
-            {
-                if (SessionManager.Instance.Players[i].ClientId == localId)
-                {
-                    return Mathf.Clamp(i, 0, 1);
-                }
-            }
-
-            return 0;
         }
 
         private static PlayerWeapon ResolveLocalPlayerWeapon()

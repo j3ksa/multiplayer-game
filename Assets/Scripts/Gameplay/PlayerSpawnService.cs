@@ -37,6 +37,8 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
+            registry.RefreshPlayerSpawnPositions();
+
             foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
             {
                 if (spawnedClientIds.Contains(clientId))
@@ -45,7 +47,7 @@ namespace MultiplayerGame.Gameplay
                 }
 
                 Transform spawn = registry.GetPlayerSpawnPoint(clientId);
-                Vector3 position = spawn.position + Vector3.up * 0.2f;
+                Vector3 position = spawn.position;
                 Quaternion rotation = spawn.rotation;
 
                 if (NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var client)

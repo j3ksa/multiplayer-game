@@ -158,6 +158,11 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
+            if (GameplayPauseState.IsPaused)
+            {
+                return;
+            }
+
             if (GameplayInput.UpgradePressed && CanAffordUpgrade)
             {
                 TryUpgradeBowServerRpc();

@@ -35,12 +35,14 @@ namespace MultiplayerGame.Gameplay
 
         public Transform GetPlayerSpawnPoint(ulong clientId)
         {
+            RefreshPlayerSpawnPositions();
+
             if (playerSpawnPoints == null || playerSpawnPoints.Length == 0)
             {
                 return transform;
             }
 
-            int index = ResolveRosterIndex(clientId);
+            int index = SessionRosterUtility.GetTeamSlotForClient(clientId);
             if (index < 0)
             {
                 index = (int)(clientId % (ulong)playerSpawnPoints.Length);
@@ -48,6 +50,40 @@ namespace MultiplayerGame.Gameplay
 
             index = Mathf.Clamp(index, 0, playerSpawnPoints.Length - 1);
             return playerSpawnPoints[index];
+        }
+
+        public void RefreshPlayerSpawnPositions()
+        {
+            Transform blueCastle = TeamVisualUtility.FindCastleRoot(TeamVisualUtility.BlueTeamCastleName);
+            Transform redCastle = TeamVisualUtility.FindCastleRoot(TeamVisualUtility.RedTeamCastleName);
+            if (blueCastle == null || redCastle == null)
+            {
+                return;
+            }
+
+            Transform spawnParent = transform.Find("PlayerSpawns");
+            if (spawnParent == null && playerSpawnPoints != null && playerSpawnPoints.Length > 0
+                && playerSpawnPoints[0] != null)
+            {
+                spawnParent = playerSpawnPoints[0].parent;
+            }
+
+            if (spawnParent == null)
+            {
+                return;
+            }
+
+            TeamVisualUtility.PlaceCastleRooftopPlayerSpawns(spawnParent, blueCastle, redCastle);
+
+            if (playerSpawnPoints == null || playerSpawnPoints.Length != LobbyLimits.MaxPlayers)
+            {
+                playerSpawnPoints = new Transform[LobbyLimits.MaxPlayers];
+            }
+
+            for (int i = 0; i < LobbyLimits.MaxPlayers && i < spawnParent.childCount; i++)
+            {
+                playerSpawnPoints[i] = spawnParent.GetChild(i);
+            }
         }
 
         public Transform GetEnemySpawnPoint(int teamSlot, int localSpawnIndex)
@@ -124,24 +160,6 @@ namespace MultiplayerGame.Gameplay
             }
 
             return enemySpawnPoints;
-        }
-
-        private static int ResolveRosterIndex(ulong clientId)
-        {
-            if (SessionManager.Instance == null)
-            {
-                return -1;
-            }
-
-            for (int i = 0; i < SessionManager.Instance.Players.Count; i++)
-            {
-                if (SessionManager.Instance.Players[i].ClientId == clientId)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
         }
 
         private static Transform FindChildByName(Transform root, string childName)

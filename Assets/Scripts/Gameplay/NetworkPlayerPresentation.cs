@@ -160,32 +160,13 @@ namespace MultiplayerGame.Gameplay
 
         private void AssignTeamSlot()
         {
-            if (SessionManager.Instance != null)
+            int slot = SessionRosterUtility.GetTeamSlotForClient(OwnerClientId);
+            if (slot < 0)
             {
-                for (int i = 0; i < SessionManager.Instance.Players.Count; i++)
-                {
-                    if (SessionManager.Instance.Players[i].ClientId == OwnerClientId)
-                    {
-                        teamSlot.Value = (byte)Mathf.Clamp(i, 0, 1);
-                        return;
-                    }
-                }
+                slot = 0;
             }
 
-            var clientIds = new List<ulong>();
-            foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
-            {
-                clientIds.Add(clientId);
-            }
-
-            clientIds.Sort();
-            int index = clientIds.IndexOf(OwnerClientId);
-            if (index < 0)
-            {
-                index = 0;
-            }
-
-            teamSlot.Value = (byte)Mathf.Clamp(index, 0, 1);
+            teamSlot.Value = (byte)Mathf.Clamp(slot, 0, 1);
         }
 
         private void HandleTeamSlotChanged(byte previous, byte current)

@@ -30,6 +30,11 @@ namespace MultiplayerGame.UI
                 return;
             }
 
+            if (GameplayPauseState.IsPaused)
+            {
+                return;
+            }
+
             if (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded)
             {
                 return;
@@ -41,7 +46,11 @@ namespace MultiplayerGame.UI
             }
 
             GUILayout.BeginArea(new Rect(12, 12, PanelWidth, Screen.height - 24f));
-            GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(PanelWidth));
+            ImGuiUi.BeginOpaquePanel();
+
+            string displayName = SessionRosterUtility.GetLocalDisplayName();
+            ImGuiUi.LabelBold(displayName);
+            GUILayout.Space(6);
 
             DrawCastleHealthPanel();
             GUILayout.Space(8);
@@ -49,7 +58,7 @@ namespace MultiplayerGame.UI
             GUILayout.Space(8);
             DrawBowEconomyPanel();
 
-            GUILayout.EndVertical();
+            ImGuiUi.EndOpaquePanel();
             GUILayout.EndArea();
 
             if (showCrosshair && IsLocalPlayerSpawned())
@@ -151,21 +160,7 @@ namespace MultiplayerGame.UI
 
         private static int ResolveLocalCastleIndex()
         {
-            if (SessionManager.Instance == null || NetworkManager.Singleton == null)
-            {
-                return 0;
-            }
-
-            ulong localId = NetworkManager.Singleton.LocalClientId;
-            for (int i = 0; i < SessionManager.Instance.Players.Count; i++)
-            {
-                if (SessionManager.Instance.Players[i].ClientId == localId)
-                {
-                    return Mathf.Clamp(i, 0, 1);
-                }
-            }
-
-            return 0;
+            return SessionRosterUtility.GetLocalTeamSlot();
         }
 
         private static bool IsLocalPlayerSpawned()

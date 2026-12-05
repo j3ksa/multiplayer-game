@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -26,6 +27,7 @@ namespace MultiplayerGame.Networking
 
         private NetworkManager networkManager;
         private UnityTransport unityTransport;
+        private readonly Dictionary<ulong, string> approvedConnectionNames = new Dictionary<ulong, string>();
 
         public event Action OnServerStartedEvent;
         public event Action<ulong> OnClientConnectedEvent;
@@ -204,10 +206,39 @@ namespace MultiplayerGame.Networking
                 return;
             }
 
+            string displayName = ExtractPlayerName(request.Payload, request.ClientNetworkId);
+            approvedConnectionNames[request.ClientNetworkId] = displayName;
+
             // Connection is approved
             response.Approved = true;
             response.CreatePlayerObject = false; // Player character objects spawned after match start
             response.Pending = false;
+        }
+
+        public bool TryConsumeApprovedConnectionName(ulong clientId, out string displayName)
+        {
+            if (approvedConnectionNames.TryGetValue(clientId, out displayName))
+            {
+                approvedConnectionNames.Remove(clientId);
+                return true;
+            }
+
+            displayName = null;
+            return false;
+        }
+
+        public void UpdateLocalDisplayName(string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                return;
+            }
+
+            LocalPlayerName = displayName.Trim();
+            if (networkManager != null && networkManager.NetworkConfig != null)
+            {
+                SetConnectionPayload(LocalPlayerName);
+            }
         }
 
         private void HandleServerStarted()

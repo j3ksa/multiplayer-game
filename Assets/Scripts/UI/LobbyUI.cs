@@ -44,6 +44,7 @@ namespace MultiplayerGame.UI
         [SerializeField] private TMP_Text startMatchButtonText;
         [SerializeField] private Button leaveLobbyButton;
         [SerializeField] private TMP_Text statusMessageText;
+        [SerializeField] private TMP_InputField localPlayerNameInputField;
 
         [Header("Fallback Settings")]
         [Tooltip("Enable IMGUI fallback if no custom Canvas panel is assigned.")]
@@ -58,6 +59,7 @@ namespace MultiplayerGame.UI
 
         private Vector2 playerScrollPos;
         private string statusMessage = "";
+        private string localPlayerNameDraft = "";
         private readonly List<GameObject> spawnedEntries = new List<GameObject>();
 
         private void Awake()
@@ -69,6 +71,7 @@ namespace MultiplayerGame.UI
             }
 
             Instance = this;
+            ImGuiUi.EnsureCanvasOpacity(lobbyCanvasPanel);
         }
 
         private void Start()
@@ -78,6 +81,12 @@ namespace MultiplayerGame.UI
             if (readyButton != null) readyButton.onClick.AddListener(OnToggleReadyClicked);
             if (startMatchButton != null) startMatchButton.onClick.AddListener(OnStartMatchClicked);
             if (leaveLobbyButton != null) leaveLobbyButton.onClick.AddListener(OnLeaveLobbyClicked);
+            if (localPlayerNameInputField != null)
+            {
+                localPlayerNameInputField.onEndEdit.AddListener(OnLobbyDisplayNameChanged);
+            }
+
+            localPlayerNameDraft = PlayerPrefs.GetString("Multiplayer_PlayerName", "Player");
 
             if (SessionManager.Instance != null)
             {
@@ -92,6 +101,10 @@ namespace MultiplayerGame.UI
             if (readyButton != null) readyButton.onClick.RemoveListener(OnToggleReadyClicked);
             if (startMatchButton != null) startMatchButton.onClick.RemoveListener(OnStartMatchClicked);
             if (leaveLobbyButton != null) leaveLobbyButton.onClick.RemoveListener(OnLeaveLobbyClicked);
+            if (localPlayerNameInputField != null)
+            {
+                localPlayerNameInputField.onEndEdit.RemoveListener(OnLobbyDisplayNameChanged);
+            }
 
             if (SessionManager.Instance != null)
             {
@@ -115,6 +128,7 @@ namespace MultiplayerGame.UI
                     lobbyCanvasPanel.SetActive(isOnlineInLobby);
                     if (isOnlineInLobby)
                     {
+                        localPlayerNameDraft = SessionRosterUtility.GetLocalDisplayName();
                         RefreshCustomUI();
                     }
                 }
@@ -162,6 +176,40 @@ namespace MultiplayerGame.UI
             }
         }
 
+        public void OnLobbyDisplayNameChanged(string newName)
+        {
+            ApplyLobbyDisplayName(newName);
+        }
+
+        public void ApplyLobbyDisplayName(string newName)
+        {
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                return;
+            }
+
+            localPlayerNameDraft = newName.Trim();
+            PlayerPrefs.SetString("Multiplayer_PlayerName", localPlayerNameDraft);
+            PlayerPrefs.Save();
+
+            if (NetworkBootstrap.Instance != null)
+            {
+                NetworkBootstrap.Instance.UpdateLocalDisplayName(localPlayerNameDraft);
+            }
+
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.UpdateLocalPlayerDisplayName(localPlayerNameDraft);
+            }
+
+            if (localPlayerNameInputField != null && localPlayerNameInputField.text != localPlayerNameDraft)
+            {
+                localPlayerNameInputField.text = localPlayerNameDraft;
+            }
+
+            RefreshCustomUI();
+        }
+
         public void SetStatus(string message)
         {
             statusMessage = message;
@@ -201,6 +249,12 @@ namespace MultiplayerGame.UI
             if (playerCountText != null)
             {
                 playerCountText.text = $"{playerCount} / {LobbyLimits.MaxPlayers} Players";
+            }
+
+            if (localPlayerNameInputField != null && !localPlayerNameInputField.isFocused
+                && string.IsNullOrEmpty(localPlayerNameInputField.text))
+            {
+                localPlayerNameInputField.text = SessionRosterUtility.GetLocalDisplayName();
             }
 
             // Populate roster entries
@@ -299,9 +353,10 @@ namespace MultiplayerGame.UI
                 ? $"Lobby: {SessionManager.Instance.CurrentLobbyName}"
                 : "Game Lobby";
 
-            GUILayout.BeginArea(windowRect, title, GUI.skin.window);
+            ImGuiUi.DrawScreenDim(0.35f);
+            ImGuiUi.BeginOpaqueWindowArea(windowRect, title);
             DrawFallbackLobbyContent();
-            GUILayout.EndArea();
+            ImGuiUi.EndOpaqueWindowArea();
         }
 
         private void DrawFallbackLobbyContent()
@@ -334,6 +389,23 @@ namespace MultiplayerGame.UI
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndVertical();
+
+            GUILayout.Space(8);
+            GUILayout.BeginHorizontal("box");
+            GUILayout.Label("Your display name:", GUILayout.Width(130));
+            string editedName = GUILayout.TextField(localPlayerNameDraft, 24);
+            if (!string.Equals(editedName, localPlayerNameDraft, StringComparison.Ordinal))
+            {
+                localPlayerNameDraft = editedName;
+            }
+
+            if (GUILayout.Button("Apply", GUILayout.Width(72), GUILayout.Height(22)))
+            {
+                ApplyLobbyDisplayName(localPlayerNameDraft);
+                SetStatus("Display name updated.");
+            }
+
+            GUILayout.EndHorizontal();
 
             GUILayout.Space(8);
             ImGuiUi.LabelBold("Connected Players:");

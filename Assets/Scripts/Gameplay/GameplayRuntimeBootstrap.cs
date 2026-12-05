@@ -71,6 +71,7 @@ namespace MultiplayerGame.Gameplay
             GetOrAdd<CastleHealthManager>(systems);
             GetOrAdd<MatchEndController>(systems);
             GetOrAdd<MatchResultsUI>(systems);
+            GetOrAdd<GameplayPauseMenu>(systems);
 
             waveSpawner.ConfigureEnemyPrefab(enemyPrefab);
             EnsureSpawnRegistry();

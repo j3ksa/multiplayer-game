@@ -143,6 +143,7 @@ namespace MultiplayerGame.Gameplay
             }
 
             Renderer[] renderers = towerRoot.GetComponentsInChildren<Renderer>(true);
+            Vector3 rooftop = towerRoot.position + Vector3.up * fallbackHeightAboveRoot;
             if (renderers.Length > 0)
             {
                 Bounds bounds = renderers[0].bounds;
@@ -154,10 +155,22 @@ namespace MultiplayerGame.Gameplay
                     }
                 }
 
-                return new Vector3(bounds.center.x, bounds.max.y + 0.35f, bounds.center.z);
+                rooftop = new Vector3(bounds.center.x, bounds.max.y + 0.35f, bounds.center.z);
             }
 
-            return towerRoot.position + Vector3.up * fallbackHeightAboveRoot;
+            return SnapToWalkableSurface(rooftop);
+        }
+
+        private static Vector3 SnapToWalkableSurface(Vector3 rooftopCandidate)
+        {
+            Vector3 rayOrigin = rooftopCandidate + Vector3.up * 4f;
+            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 12f, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore))
+            {
+                return hit.point + Vector3.up * 0.25f;
+            }
+
+            return rooftopCandidate;
         }
 
         public static Quaternion GetRooftopSpawnRotation(Transform ownCastleRoot, Transform opponentCastleRoot)

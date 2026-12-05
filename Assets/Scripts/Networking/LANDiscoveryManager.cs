@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -38,6 +39,18 @@ namespace MultiplayerGame.Networking
         private const string MagicHeader = "TD_LOBBY_V1";
         private const float TimeoutSeconds = 4.5f;
 
+        private readonly struct IncomingBeacon
+        {
+            public readonly string Message;
+            public readonly IPEndPoint RemoteEndPoint;
+
+            public IncomingBeacon(string message, IPEndPoint remoteEndPoint)
+            {
+                Message = message;
+                RemoteEndPoint = remoteEndPoint;
+            }
+        }
+
         private UdpClient broadcastClient;
         private UdpClient listenerClient;
         private CancellationTokenSource broadcastCts;
@@ -45,9 +58,13 @@ namespace MultiplayerGame.Networking
 
         private readonly ConcurrentDictionary<string, DiscoveredServer> activeServers = new ConcurrentDictionary<string, DiscoveredServer>();
         private readonly List<DiscoveredServer> cachedServerList = new List<DiscoveredServer>();
+        private readonly ConcurrentQueue<IncomingBeacon> incomingBeacons = new ConcurrentQueue<IncomingBeacon>();
+
+        private bool listChangedOnMainThread;
 
         public bool IsBroadcasting { get; private set; }
         public bool IsListening { get; private set; }
+        public string LastListenerError { get; private set; }
 
         public event Action OnServerListUpdated;
 
@@ -74,9 +91,10 @@ namespace MultiplayerGame.Networking
 
         private void Update()
         {
+            ProcessIncomingBeaconsOnMainThread();
+
             if (IsListening)
             {
-                // Prune expired servers
                 float now = Time.time;
                 bool changed = false;
 
@@ -92,8 +110,14 @@ namespace MultiplayerGame.Networking
                 if (changed)
                 {
                     UpdateCachedList();
-                    OnServerListUpdated?.Invoke();
+                    NotifyListUpdated();
                 }
+            }
+
+            if (listChangedOnMainThread)
+            {
+                listChangedOnMainThread = false;
+                NotifyListUpdated();
             }
         }
 
@@ -115,9 +139,6 @@ namespace MultiplayerGame.Networking
 
         #region Broadcasting (Host)
 
-        /// <summary>
-        /// Starts broadcasting this session over UDP on the local network.
-        /// </summary>
         public void StartBroadcasting(string serverName, string hostName, string connectionType, string address, ushort port, int currentCount, int maxCount)
         {
             StopBroadcasting();
@@ -138,6 +159,7 @@ namespace MultiplayerGame.Networking
             {
                 broadcastClient = new UdpClient();
                 broadcastClient.EnableBroadcast = true;
+                broadcastClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 _ = BroadcastLoopAsync(broadcastCts.Token);
                 Debug.Log($"[LANDiscovery] Started broadcasting session '{serverName}' (Type: {connectionType}, Addr: {address})");
             }
@@ -155,7 +177,10 @@ namespace MultiplayerGame.Networking
 
         public void StopBroadcasting()
         {
-            if (!IsBroadcasting) return;
+            if (!IsBroadcasting)
+            {
+                return;
+            }
 
             IsBroadcasting = false;
             if (broadcastCts != null)
@@ -176,24 +201,34 @@ namespace MultiplayerGame.Networking
 
         private async Task BroadcastLoopAsync(CancellationToken token)
         {
-            IPEndPoint broadcastEp = new IPEndPoint(IPAddress.Broadcast, DiscoveryPort);
-            IPEndPoint loopbackEp = new IPEndPoint(IPAddress.Loopback, DiscoveryPort);
-
             while (!token.IsCancellationRequested && IsBroadcasting)
             {
                 try
                 {
                     string message = $"{MagicHeader}|{currentServerId}|{currentServerName}|{currentHostName}|{currentConnectionType}|{currentAddress}|{currentPort}|{currentPlayers}|{maxPlayers}";
                     byte[] data = Encoding.UTF8.GetBytes(message);
+                    IReadOnlyList<IPEndPoint> targets = GetBroadcastEndpoints();
 
-                    // Send to both LAN broadcast and local loopback (for multi-instance local tests)
                     if (broadcastClient != null)
                     {
-                        await broadcastClient.SendAsync(data, data.Length, broadcastEp);
-                        await broadcastClient.SendAsync(data, data.Length, loopbackEp);
+                        for (int i = 0; i < targets.Count; i++)
+                        {
+                            IPEndPoint target = targets[i];
+                            try
+                            {
+                                await broadcastClient.SendAsync(data, data.Length, target);
+                            }
+                            catch (Exception sendEx)
+                            {
+                                Debug.LogWarning($"[LANDiscovery] Beacon send failed ({target}): {sendEx.Message}");
+                            }
+                        }
                     }
                 }
-                catch (ObjectDisposedException) { break; }
+                catch (ObjectDisposedException)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
                     Debug.LogWarning($"[LANDiscovery] Broadcast error: {ex.Message}");
@@ -201,9 +236,12 @@ namespace MultiplayerGame.Networking
 
                 try
                 {
-                    await Task.Delay(1500, token);
+                    await Task.Delay(1000, token);
                 }
-                catch (TaskCanceledException) { break; }
+                catch (TaskCanceledException)
+                {
+                    break;
+                }
             }
         }
 
@@ -211,30 +249,26 @@ namespace MultiplayerGame.Networking
 
         #region Listening (Client / Browser)
 
-        /// <summary>
-        /// Starts listening for UDP broadcast beacons from active game sessions.
-        /// </summary>
         public void StartListening()
         {
-            if (IsListening) return;
+            StopListening();
 
             activeServers.Clear();
             cachedServerList.Clear();
+            incomingBeacons.Clear();
+            LastListenerError = null;
             listenerCts = new CancellationTokenSource();
-            IsListening = true;
 
             try
             {
-                listenerClient = new UdpClient();
-                listenerClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                listenerClient.ExclusiveAddressUse = false;
-                listenerClient.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
-
+                listenerClient = CreateSharedUdpSocket();
+                IsListening = true;
                 _ = ListenerLoopAsync(listenerCts.Token);
                 Debug.Log($"[LANDiscovery] Started listening for active game sessions on port {DiscoveryPort}...");
             }
             catch (Exception ex)
             {
+                LastListenerError = ex.Message;
                 Debug.LogError($"[LANDiscovery] Failed to bind listener socket: {ex.Message}");
                 IsListening = false;
             }
@@ -242,7 +276,10 @@ namespace MultiplayerGame.Networking
 
         public void StopListening()
         {
-            if (!IsListening) return;
+            if (!IsListening && listenerClient == null)
+            {
+                return;
+            }
 
             IsListening = false;
             if (listenerCts != null)
@@ -265,7 +302,7 @@ namespace MultiplayerGame.Networking
         {
             activeServers.Clear();
             UpdateCachedList();
-            OnServerListUpdated?.Invoke();
+            NotifyListUpdated();
         }
 
         private async Task ListenerLoopAsync(CancellationToken token)
@@ -274,52 +311,19 @@ namespace MultiplayerGame.Networking
             {
                 try
                 {
-                    if (listenerClient == null) break;
+                    if (listenerClient == null)
+                    {
+                        break;
+                    }
 
                     UdpReceiveResult result = await listenerClient.ReceiveAsync();
                     string message = Encoding.UTF8.GetString(result.Buffer);
-
-                    if (!message.StartsWith(MagicHeader)) continue;
-
-                    string[] parts = message.Split('|');
-                    if (parts.Length < 9) continue;
-
-                    string serverId = parts[1];
-                    string serverName = parts[2];
-                    string hostName = parts[3];
-                    string connectionType = parts[4];
-                    string address = parts[5];
-                    ushort.TryParse(parts[6], out ushort port);
-                    int.TryParse(parts[7], out int currentCount);
-                    int.TryParse(parts[8], out int maxCount);
-
-                    // If it was direct IP and address was 127.0.0.1 from a remote host, resolve to sender's IP
-                    if (connectionType == "DirectIP" && (address == "127.0.0.1" || address == "0.0.0.0"))
-                    {
-                        if (!IPAddress.IsLoopback(result.RemoteEndPoint.Address))
-                        {
-                            address = result.RemoteEndPoint.Address.ToString();
-                        }
-                    }
-
-                    DiscoveredServer server = new DiscoveredServer
-                    {
-                        ServerId = serverId,
-                        ServerName = serverName,
-                        HostPlayerName = hostName,
-                        ConnectionType = connectionType,
-                        Address = address,
-                        Port = port,
-                        CurrentPlayers = currentCount,
-                        MaxPlayers = maxCount,
-                        LastSeenTime = Time.time
-                    };
-
-                    activeServers[serverId] = server;
-                    UpdateCachedList();
-                    OnServerListUpdated?.Invoke();
+                    incomingBeacons.Enqueue(new IncomingBeacon(message, result.RemoteEndPoint));
                 }
-                catch (ObjectDisposedException) { break; }
+                catch (ObjectDisposedException)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
                     if (!token.IsCancellationRequested)
@@ -330,18 +334,240 @@ namespace MultiplayerGame.Networking
             }
         }
 
+        private void ProcessIncomingBeaconsOnMainThread()
+        {
+            while (incomingBeacons.TryDequeue(out IncomingBeacon beacon))
+            {
+                if (!TryParseBeacon(beacon.Message, beacon.RemoteEndPoint, out DiscoveredServer server))
+                {
+                    continue;
+                }
+
+                server.LastSeenTime = Time.time;
+                activeServers[server.ServerId] = server;
+                UpdateCachedList();
+                listChangedOnMainThread = true;
+            }
+        }
+
+        private static bool TryParseBeacon(string message, IPEndPoint remoteEndPoint, out DiscoveredServer server)
+        {
+            server = null;
+            if (string.IsNullOrEmpty(message) || !message.StartsWith(MagicHeader, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            string[] parts = message.Split('|');
+            if (parts.Length < 9)
+            {
+                return false;
+            }
+
+            string serverId = parts[1];
+            string serverName = parts[2];
+            string hostName = parts[3];
+            string connectionType = parts[4];
+            string address = parts[5];
+            ushort.TryParse(parts[6], out ushort port);
+            int.TryParse(parts[7], out int currentCount);
+            int.TryParse(parts[8], out int maxCount);
+
+            if (connectionType == "DirectIP" && (address == "127.0.0.1" || address == "0.0.0.0"))
+            {
+                if (remoteEndPoint != null && !IPAddress.IsLoopback(remoteEndPoint.Address))
+                {
+                    address = remoteEndPoint.Address.ToString();
+                }
+            }
+
+            server = new DiscoveredServer
+            {
+                ServerId = serverId,
+                ServerName = serverName,
+                HostPlayerName = hostName,
+                ConnectionType = connectionType,
+                Address = address,
+                Port = port,
+                CurrentPlayers = currentCount,
+                MaxPlayers = maxCount,
+            };
+
+            return true;
+        }
+
         private void UpdateCachedList()
         {
             cachedServerList.Clear();
             cachedServerList.AddRange(activeServers.Values);
         }
 
-        /// <summary>
-        /// Returns the currently active, unexpired list of discovered servers.
-        /// </summary>
+        private void NotifyListUpdated()
+        {
+            OnServerListUpdated?.Invoke();
+        }
+
         public IReadOnlyList<DiscoveredServer> GetActiveServers()
         {
             return cachedServerList;
+        }
+
+        #endregion
+
+        #region Network helpers
+
+        public static string GetPreferredLanIPv4()
+        {
+            try
+            {
+                foreach (NetworkInterface networkInterface in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (networkInterface.OperationalStatus != OperationalStatus.Up)
+                    {
+                        continue;
+                    }
+
+                    if (networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    {
+                        continue;
+                    }
+
+                    IPInterfaceProperties properties = networkInterface.GetIPProperties();
+                    foreach (UnicastIPAddressInformation address in properties.UnicastAddresses)
+                    {
+                        if (address.Address.AddressFamily != AddressFamily.InterNetwork)
+                        {
+                            continue;
+                        }
+
+                        if (IPAddress.IsLoopback(address.Address))
+                        {
+                            continue;
+                        }
+
+                        return address.Address.ToString();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LANDiscovery] Failed to resolve LAN IP: {ex.Message}");
+            }
+
+            return "127.0.0.1";
+        }
+
+        private static UdpClient CreateSharedUdpSocket()
+        {
+            Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            try
+            {
+                socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ExclusiveAddressUse, false);
+            }
+            catch (Exception)
+            {
+                // Not supported on all platforms; ReuseAddress alone is enough for most cases.
+            }
+
+            socket.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+
+            return new UdpClient { Client = socket };
+        }
+
+        private static IReadOnlyList<IPEndPoint> GetBroadcastEndpoints()
+        {
+            var endpoints = new List<IPEndPoint>
+            {
+                new IPEndPoint(IPAddress.Broadcast, DiscoveryPort),
+                new IPEndPoint(IPAddress.Loopback, DiscoveryPort),
+            };
+
+            try
+            {
+                foreach (NetworkInterface networkInterface in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (networkInterface.OperationalStatus != OperationalStatus.Up)
+                    {
+                        continue;
+                    }
+
+                    if (networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    {
+                        continue;
+                    }
+
+                    foreach (UnicastIPAddressInformation address in networkInterface.GetIPProperties().UnicastAddresses)
+                    {
+                        if (address.Address.AddressFamily != AddressFamily.InterNetwork)
+                        {
+                            continue;
+                        }
+
+                        IPAddress directed = GetSubnetBroadcastAddress(address);
+                        if (directed == null)
+                        {
+                            continue;
+                        }
+
+                        var directedEndpoint = new IPEndPoint(directed, DiscoveryPort);
+                        if (!ContainsEndpoint(endpoints, directedEndpoint))
+                        {
+                            endpoints.Add(directedEndpoint);
+                        }
+
+                        var hostEndpoint = new IPEndPoint(address.Address, DiscoveryPort);
+                        if (!IPAddress.IsLoopback(address.Address) && !ContainsEndpoint(endpoints, hostEndpoint))
+                        {
+                            endpoints.Add(hostEndpoint);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LANDiscovery] Failed to enumerate broadcast endpoints: {ex.Message}");
+            }
+
+            return endpoints;
+        }
+
+        private static bool ContainsEndpoint(List<IPEndPoint> endpoints, IPEndPoint candidate)
+        {
+            for (int i = 0; i < endpoints.Count; i++)
+            {
+                IPEndPoint existing = endpoints[i];
+                if (existing.Address.Equals(candidate.Address) && existing.Port == candidate.Port)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static IPAddress GetSubnetBroadcastAddress(UnicastIPAddressInformation unicast)
+        {
+            IPAddress mask = unicast.IPv4Mask;
+            if (mask == null)
+            {
+                return null;
+            }
+
+            byte[] ipBytes = unicast.Address.GetAddressBytes();
+            byte[] maskBytes = mask.GetAddressBytes();
+            if (ipBytes.Length != 4 || maskBytes.Length != 4)
+            {
+                return null;
+            }
+
+            var broadcastBytes = new byte[4];
+            for (int i = 0; i < 4; i++)
+            {
+                broadcastBytes[i] = (byte)(ipBytes[i] | ~maskBytes[i]);
+            }
+
+            return new IPAddress(broadcastBytes);
         }
 
         #endregion

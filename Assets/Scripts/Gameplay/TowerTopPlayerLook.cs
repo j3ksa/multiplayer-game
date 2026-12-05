@@ -52,6 +52,12 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
+            if (GameplayPauseState.IsPaused
+                || (MatchEndController.Instance != null && MatchEndController.Instance.IsMatchEnded))
+            {
+                return;
+            }
+
             if (cameraHolder == null)
             {
                 var cam = GetComponentInChildren<Camera>(true);

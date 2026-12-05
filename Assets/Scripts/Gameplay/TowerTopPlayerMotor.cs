@@ -60,6 +60,11 @@ namespace MultiplayerGame.Gameplay
                 return;
             }
 
+            if (GameplayPauseState.IsPaused)
+            {
+                return;
+            }
+
             if (characterController == null)
             {
                 characterController = GetComponent<CharacterController>();

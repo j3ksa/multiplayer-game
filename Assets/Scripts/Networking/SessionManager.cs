@@ -81,7 +81,7 @@ namespace MultiplayerGame.Networking
             {
                 // Request server to set client's display name
                 string localName = PlayerPrefs.GetString("Multiplayer_PlayerName", $"Player_{NetworkManager.Singleton.LocalClientId}");
-                SetPlayerNameRpc(localName);
+                UpdateLocalPlayerDisplayName(localName);
             }
 
             if (!waitForMatchStart)
@@ -174,6 +174,11 @@ namespace MultiplayerGame.Networking
                     playerName = NetworkBootstrap.Instance.LocalPlayerName;
                 }
             }
+            else if (NetworkBootstrap.Instance != null
+                     && NetworkBootstrap.Instance.TryConsumeApprovedConnectionName(clientId, out string approvedName))
+            {
+                playerName = approvedName;
+            }
 
             // Host is automatically marked ready
             PlayerData newPlayer = new PlayerData(clientId, playerName, isReady: isHost, isHost: isHost);
@@ -214,22 +219,54 @@ namespace MultiplayerGame.Networking
         /// <summary>
         /// Request to update player's display name from client to host.
         /// </summary>
-        [Rpc(SendTo.Server)]
-        public void SetPlayerNameRpc(string newName, RpcParams rpcParams = default)
+        public void UpdateLocalPlayerDisplayName(string newName)
         {
-            if (string.IsNullOrWhiteSpace(newName)) return;
+            if (string.IsNullOrWhiteSpace(newName) || NetworkManager.Singleton == null)
+            {
+                return;
+            }
 
-            ulong senderClientId = rpcParams.Receive.SenderClientId;
+            string trimmed = newName.Trim();
+            if (IsServer)
+            {
+                ApplyPlayerName(NetworkManager.Singleton.LocalClientId, trimmed);
+            }
+            else
+            {
+                SetPlayerNameRpc(trimmed);
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SetPlayerNameRpc(string newName, RpcParams rpcParams = default)
+        {
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                return;
+            }
+
+            ApplyPlayerName(rpcParams.Receive.SenderClientId, newName);
+        }
+
+        private void ApplyPlayerName(ulong clientId, string newName)
+        {
+            if (!IsServer || string.IsNullOrWhiteSpace(newName))
+            {
+                return;
+            }
+
             for (int i = 0; i < players.Count; i++)
             {
-                if (players[i].ClientId == senderClientId)
+                if (players[i].ClientId != clientId)
                 {
-                    PlayerData updated = players[i];
-                    updated.PlayerName = new FixedString64Bytes(newName.Trim());
-                    players[i] = updated;
-                    Debug.Log($"[SessionManager] Updated name for client {senderClientId}: {updated.PlayerName}");
-                    return;
+                    continue;
                 }
+
+                PlayerData updated = players[i];
+                updated.PlayerName = new FixedString64Bytes(newName.Trim());
+                players[i] = updated;
+                Debug.Log($"[SessionManager] Updated name for client {clientId}: {updated.PlayerName}");
+                return;
             }
         }
 
