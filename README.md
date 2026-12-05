@@ -29,6 +29,10 @@ Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 
   3. Klient wpisuje kod i klika **Join Match with Code**.
 - **Direct IP / LAN (sieć lokalna lub VPN):**
   - Host nasłuchuje na porcie `7777`; klient łączy się bezpośrednio podając adres IP hosta lub korzysta z wykrywania w sieci lokalnej (LAN).
+- **Lista gier (Browse / Refresh):**
+  - Działa w **tej samej sieci lokalnej** (lub na jednym PC: edytor + build) przez **UDP discovery** (port `47777`).
+  - Przy hoście Relay wpis na liście zawiera **join code** — nadal trzeba być w LAN, żeby beacon dotarł.
+  - Gra przez internet **bez wspólnej sieci** wymaga **kodu Relay** (lista nie zastępuje matchmakingu w chmurze).
 
 ### 3. Budowanie wersji PC (Windows Standalone)
 1. W górnym menu Unity wybierz **Tools → Multiplayer → Build Windows Standalone (.exe)**.
@@ -42,6 +46,96 @@ Gra wieloosobowa PvP typu **Tower Defense z elementami FPS** tworzona w **Unity 
 | Ruch myszą | Rozglądanie się i celowanie |
 | `LPM` (przytrzymanie i puszczenie) | Naciąg cięciwy i wystrzelenie strzały |
 | `E` | Ulepszenie łuku za zdobyte monety |
+| `Esc` | Menu pauzy (wznów / wyjście z gry) |
+
+---
+
+## Architektura systemu multiplayer
+
+Projekt używa modelu **host–klient**: jeden gracz jest jednocześnie **serwerem i klientem** (host), drugi łączy się jako **czysty klient**. Limit sesji: **2 graczy** (`LobbyLimits.MaxPlayers`). Stack: **Netcode for GameObjects (NGO)** + **Unity Transport (UTP)** + opcjonalnie **Unity Relay & Authentication**.
+
+### Warstwy i odpowiedzialności
+
+| Element | Rola |
+|--------|------|
+| **NGO** (`NetworkManager`, `NetworkObject`, RPC, `NetworkVariable`) | Połączenia, replikacja stanu, zdarzenia meczu |
+| **Unity Transport** | Przesył pakietów (Relay lub Direct IP) |
+| **Unity Relay** | Gra przez internet bez przekierowania portów (join code) |
+| **LANDiscoveryManager** | Osobny kanał **UDP** (port `47777`) — tylko **przeglądarka sesji w LAN**, nie jest częścią protokołu NGO |
+
+**Autorytet:** host (serwer) zarządza lobby, startem meczu, falami, walidacją trafień, HP wrogów i zamków oraz końcem rozgrywki. Klient wysyła wejście i żądania (np. strzał); stan krytyczny odbiera z replikacji.
+
+### Hierarchia w scenie
+
+- Na obiekcie **`NetworkManager`** (i jego dzieciach) **nie występują** gameplayowe `NetworkBehaviour` — są tam m.in. `NetworkBootstrap`, `ConnectionHUD`, `GameplayRuntimeBootstrap`.
+- Logika sieciowa meczu siedzi na **`GameplaySystems`** z własnym **`NetworkObject`**: `SessionManager`, `GameplayMatchController`, `WaveSpawner`, `CastleHealthManager`, `MatchEndController` itd.
+
+Zasada ogranicza konflikty spawnu i upraszcza konfigurację NGO.
+
+### Wejście do gry — ścieżki połączenia
+
+1. **Host Relay** — alokacja Relay, ustawienie `UnityTransport.SetHostRelayData`, `PrepareSessionConnection`, `StartHost()`, start broadcastu LAN z metadanymi sesji (w tym join code).
+2. **Klient Relay** — `JoinAllocation` + kod, `SetClientRelayData`, `PrepareSessionConnection`, `StartClient()`.
+3. **Direct IP** — transport na porcie `7777` (domyślnie); host i klient przez `StartHost` / `StartClient` po `PrepareSessionConnection`.
+4. **Browse Games** — klient nasłuchuje beaconów UDP; host w lobby wysyła je cyklicznie. Po kliknięciu Join lista przekazuje kod Relay lub IP do tej samej logiki co ręczne łączenie.
+
+Dla Relay **nie** używa się metody `NetworkBootstrap.StartHost()` nadpisującej transport — Relay konfiguruje `ConnectionHUD`.
+
+### `NetworkBootstrap` i zatwierdzanie połączenia
+
+Przed każdym `StartHost` / `StartClient` wywoływane jest **`PrepareSessionConnection(nazwaGracza)`**, które:
+
+- włącza **Connection Approval** (host może odrzucić połączenie, np. pełne lobby),
+- ustawia **`CreatePlayerObject = false`** — postać gracza **nie** spawnuje się przy samym dołączeniu,
+- wysyła **nazwę gracza** w payloadzie połączenia (UTF-8).
+
+Gracze pojawiają się na mapie dopiero po **starcie meczu** (`PlayerSpawnService`).
+
+### Sesja i lobby (`SessionManager`)
+
+`SessionManager` utrzymuje zsynchronizowaną listę **`PlayerData`** (NGO `NetworkList`): `ClientId`, nazwa, **ready**, czy host, **`TeamSlot`** (0 = niebieski zamek, 1 = czerwony).
+
+- Host rejestruje graczy przy połączeniu; domyślnie jest **ready**.
+- Klient: togglowanie ready (`SetReadyRpc`), zmiana nazwy wyświetlanej, wybór drużyny w lobby (**Blue / Red**). Przy dwóch graczach wybór jednej drużyny automatycznie przypisuje drugą stronę przeciwnikowi.
+- **Start Match** — tylko host, gdy wszyscy są ready → `BeginGameplayClientRpc` na wszystkich klientach.
+
+### Start rozgrywki (`GameplayMatchController`)
+
+Po starcie meczu (wszystkie maszyny): ukrycie menu i lobby, wyłączenie scenowego `MainCamera`, kolory drużyn na zamkach.
+
+Tylko **host (serwer)**:
+
+1. Reset HP zamków (`CastleHealthManager`).
+2. Wymuszenie rozdzielenia drużyn przy dwóch graczach (`EnsureDistinctTeamSlotsBeforeMatch`).
+3. Spawn graczy na dachach wież (`PlayerSpawnService` + `TeamVisualUtility`, pozycja z bounds wieży i raycast na dach; synchronizacja pozycji u klienta przez `NetworkPlayerPresentation.ServerApplySpawnPose` + ClientRpc).
+4. Start fal (`WaveSpawner` — dual-lane, eskalacja liczby i prędkości minionów).
+
+Rozgrywka odbywa się w **tej samej scenie** (`SampleScene`); osobne ładowanie sceny gameplay jest wyłączone w MVP.
+
+### Synchronizacja w meczu
+
+| System | Sposób synchronizacji |
+|--------|------------------------|
+| Lobby (lista, ready, imię, drużyna) | `NetworkList` + RPC na serwer |
+| Ruch i celownik gracza | Lokalnie u **właściciela** postaci (bez pełnej replikacji pozycji gracza; `NetworkTransform` na prefabie gracza wyłączony) |
+| Strzały | Owner → **ServerRpc**; serwer raycast → `EnemyHealth` |
+| HP wrogów | `NetworkVariable` (zapis tylko serwer) |
+| Pozycja minionów | Symulacja na serwerze; replikacja przez **`NetworkVariable`** (bez aktywnego `NetworkTransform` na wrogach) |
+| HP zamków | `NetworkVariable` w `CastleHealthManager` |
+| Fale / koniec meczu | `WaveSpawner` + `MatchEndController` (`NetworkVariable` / RPC) |
+
+### Koniec meczu i po meczu
+
+- Mecz kończy się przy **0 HP** zamku lub po **ukończeniu wszystkich fal** (wygrywa wyższe HP zamku; możliwy remis).
+- `MatchEndController` zatrzymuje fale, czyści miniony, pokazuje **`MatchResultsUI`** u wszystkich.
+- Host: **Restart Match** (ta sama arena) lub **Return to Lobby** (ponowne ready + Start Match).
+- **Quit Game** / wyjście z wyników: rozłączenie NGO i zamknięcie builda lub zatrzymanie Play Mode w edytorze (`GameExitUtility`).
+
+### Ograniczenia MVP (świadome)
+
+- Brak publicznej listy serwerów przez internet (tylko LAN discovery + kod Relay).
+- Brak dedykowanego serwera — wyłącznie topologia host–klient.
+- Brak osobnej sceny „tylko gameplay” i pełnej replikacji animacji/ruchu drugiego gracza w FPS.
 
 ---
 
