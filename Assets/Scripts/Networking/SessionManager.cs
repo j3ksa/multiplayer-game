@@ -294,6 +294,59 @@ namespace MultiplayerGame.Networking
             ApplyTeamPreference(rpcParams.Receive.SenderClientId, (byte)(teamSlot > 0 ? 1 : 0));
         }
 
+        /// <summary>
+        /// Guarantees two lobby players never share a team slot before rooftop spawn.
+        /// </summary>
+        public void EnsureDistinctTeamSlotsBeforeMatch()
+        {
+            if (!IsServer || players.Count < 2 || NetworkManager.Singleton == null)
+            {
+                return;
+            }
+
+            if (players.Count == 2)
+            {
+                PlayerData a = players[0];
+                PlayerData b = players[1];
+
+                if (a.TeamSlot == b.TeamSlot)
+                {
+                    ulong hostId = NetworkManager.ServerClientId;
+                    if (a.ClientId == hostId)
+                    {
+                        a.TeamSlot = 0;
+                        b.TeamSlot = 1;
+                    }
+                    else if (b.ClientId == hostId)
+                    {
+                        b.TeamSlot = 0;
+                        a.TeamSlot = 1;
+                    }
+                    else
+                    {
+                        a.TeamSlot = 0;
+                        b.TeamSlot = 1;
+                    }
+
+                    players[0] = a;
+                    players[1] = b;
+                    Debug.LogWarning("[SessionManager] Both players had the same team slot; forced host/client split (Blue/Red).");
+                }
+
+                return;
+            }
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                PlayerData player = players[i];
+                if (player.TeamSlot > 1)
+                {
+                    player.TeamSlot = player.IsHost ? (byte)0 : (byte)1;
+                    players[i] = player;
+                }
+            }
+        }
+
         private void ApplyTeamPreference(ulong clientId, byte requestedSlot)
         {
             if (!IsServer)

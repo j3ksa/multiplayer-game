@@ -32,11 +32,7 @@ namespace MultiplayerGame.Gameplay
                     continue;
                 }
 
-                int teamSlot = SessionRosterUtility.GetTeamSlotForClient(clientId);
-                if (teamSlot < 0)
-                {
-                    teamSlot = 0;
-                }
+                int teamSlot = ResolveTeamSlotForSpawn(clientId);
 
                 if (!TeamVisualUtility.TryGetTeamRooftopSpawnPose(teamSlot, out Vector3 position, out Quaternion rotation))
                 {
@@ -69,19 +65,19 @@ namespace MultiplayerGame.Gameplay
             }
 
             registry.RefreshPlayerSpawnPositions();
+            SessionManager.Instance?.EnsureDistinctTeamSlotsBeforeMatch();
 
-            foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+            var clientIds = new List<ulong>(NetworkManager.Singleton.ConnectedClientsIds);
+            clientIds.Sort();
+
+            foreach (ulong clientId in clientIds)
             {
                 if (spawnedClientIds.Contains(clientId))
                 {
                     continue;
                 }
 
-                int teamSlot = SessionRosterUtility.GetTeamSlotForClient(clientId);
-                if (teamSlot < 0)
-                {
-                    teamSlot = 0;
-                }
+                int teamSlot = ResolveTeamSlotForSpawn(clientId);
 
                 Vector3 position;
                 Quaternion rotation;
@@ -118,7 +114,16 @@ namespace MultiplayerGame.Gameplay
                     playerNetObj.ChangeOwnership(clientId);
                 }
 
-                ApplySpawnAnchor(playerNetObj, position);
+                NetworkPlayerPresentation spawnedPresentation = playerNetObj.GetComponent<NetworkPlayerPresentation>();
+                if (spawnedPresentation != null)
+                {
+                    spawnedPresentation.ServerApplySpawnPose(position, rotation);
+                }
+                else
+                {
+                    ApplySpawnPoseFallback(playerNetObj, position, rotation);
+                }
+
                 RefreshPresentation(playerNetObj);
                 spawnedClientIds.Add(clientId);
                 Debug.Log($"[PlayerSpawnService] Spawned player for client {clientId} at {position}");
@@ -127,7 +132,22 @@ namespace MultiplayerGame.Gameplay
 
         private static void PlaceExistingPlayer(NetworkObject playerObject, Vector3 position, Quaternion rotation)
         {
-            var characterController = playerObject.GetComponent<CharacterController>();
+            NetworkPlayerPresentation presentation = playerObject.GetComponent<NetworkPlayerPresentation>();
+            if (presentation != null && NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+            {
+                presentation.ServerApplySpawnPose(position, rotation);
+            }
+            else
+            {
+                ApplySpawnPoseFallback(playerObject, position, rotation);
+            }
+
+            RefreshPresentation(playerObject);
+        }
+
+        private static void ApplySpawnPoseFallback(NetworkObject playerObject, Vector3 position, Quaternion rotation)
+        {
+            CharacterController characterController = playerObject.GetComponent<CharacterController>();
             if (characterController != null)
             {
                 characterController.enabled = false;
@@ -141,7 +161,22 @@ namespace MultiplayerGame.Gameplay
             }
 
             ApplySpawnAnchor(playerObject, position);
-            RefreshPresentation(playerObject);
+        }
+
+        private static int ResolveTeamSlotForSpawn(ulong clientId)
+        {
+            int teamSlot = SessionRosterUtility.GetTeamSlotForClient(clientId);
+            if (teamSlot >= 0)
+            {
+                return teamSlot;
+            }
+
+            if (NetworkManager.Singleton != null && clientId == NetworkManager.ServerClientId)
+            {
+                return 0;
+            }
+
+            return 1;
         }
 
         private static void RefreshPresentation(NetworkObject playerNetObj)

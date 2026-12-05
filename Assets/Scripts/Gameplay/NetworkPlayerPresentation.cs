@@ -51,6 +51,72 @@ namespace MultiplayerGame.Gameplay
 
             teamSlot.OnValueChanged += HandleTeamSlotChanged;
             ApplyTeamColor();
+            DisableNetworkTransformForOwnerMotor();
+        }
+
+        public void ServerApplySpawnPose(Vector3 position, Quaternion rotation)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            ApplySpawnPoseInternal(position, rotation);
+            AssignTeamSlot();
+            SnapSpawnPoseClientRpc(position, rotation);
+        }
+
+        [ClientRpc]
+        private void SnapSpawnPoseClientRpc(Vector3 position, Quaternion rotation)
+        {
+            if (!IsOwner && !IsLocalPlayer)
+            {
+                return;
+            }
+
+            ApplySpawnPoseInternal(position, rotation);
+            RefreshLocalView();
+        }
+
+        private void ApplySpawnPoseInternal(Vector3 position, Quaternion rotation)
+        {
+            CharacterController characterController = GetComponent<CharacterController>();
+            if (characterController != null)
+            {
+                characterController.enabled = false;
+            }
+
+            transform.SetPositionAndRotation(position, rotation);
+
+            if (characterController != null)
+            {
+                characterController.enabled = true;
+            }
+
+            TowerTopPlayerMotor motor = GetComponent<TowerTopPlayerMotor>();
+            if (motor != null)
+            {
+                motor.SetSpawnAnchor(position);
+            }
+        }
+
+        private void DisableNetworkTransformForOwnerMotor()
+        {
+            var behaviours = GetComponents<MonoBehaviour>();
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour == null || behaviour == this)
+                {
+                    continue;
+                }
+
+                string typeName = behaviour.GetType().Name;
+                if (typeName == "NetworkTransform")
+                {
+                    behaviour.enabled = false;
+                }
+            }
         }
 
         public override void OnGainedOwnership()
